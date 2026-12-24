@@ -112,6 +112,11 @@
             margin-bottom: 1rem;
         }
 
+        .preview img:not([src]),
+        .preview img[src=""] {
+            display: none;
+        }
+
         button {
             width: 100%;
             padding: 0.75rem 1.5rem;
@@ -221,7 +226,7 @@
         </div>
 
         <div id="preview" class="preview">
-            <img id="previewImg" alt="Preview">
+            <img id="previewImg" alt="Preview" hidden>
             <button id="extractBtn">Extract Colors</button>
         </div>
 
@@ -291,6 +296,7 @@
             img.crossOrigin = 'anonymous';
             img.onload = () => {
                 previewImg.src = proxyUrl;
+                previewImg.hidden = false;
                 selectedFile = null; // Clear file reference
                 preview.classList.add('show');
                 result.classList.remove('show');
@@ -306,6 +312,7 @@
             const reader = new FileReader();
             reader.onload = (e) => {
                 previewImg.src = e.target.result;
+                previewImg.hidden = false;
                 preview.classList.add('show');
                 result.classList.remove('show');
             };

@@ -189,6 +189,11 @@
             border-radius: calc(var(--radius) - 2px);
         }
 
+        .preview-img:not([src]),
+        .preview-img[src=""] {
+            display: none;
+        }
+
         .clear-btn {
             position: absolute;
             top: 8px;
@@ -522,7 +527,7 @@
             <span class="drop-hint">Ctrl+V to paste from clipboard</span>
         </div>
         <div class="preview-container">
-            <img id="previewImg" class="preview-img" alt="Preview" />
+            <img id="previewImg" class="preview-img" alt="Preview" hidden />
             <button class="clear-btn" id="clearBtn" title="Remove image">✕</button>
         </div>
     </div>
@@ -637,6 +642,7 @@
                 }
 
                 previewImg.src = url;
+                previewImg.hidden = false;
                 await new Promise((res, rej) => {
                     previewImg.onload = res;
                     previewImg.onerror = rej;
@@ -654,7 +660,8 @@
 
         function clearImage() {
             currentImage = null;
-            previewImg.src = "";
+            previewImg.removeAttribute("src");
+            previewImg.hidden = true;
             dropZone.classList.remove("has-image");
             setResponse("Drop an image above to get started…", true);
             updateAnalyzeBtn();

@@ -384,8 +384,7 @@
       padding: 16px 20px;
       background: transparent;
       cursor: pointer;
-      transition: all 0.15s;
-      border-left: 2px solid transparent;
+      transition: background 0.15s ease;
       border-bottom: 1px solid var(--border);
     }
 
@@ -395,7 +394,6 @@
 
     .tool-item:hover {
       background: var(--bg-tertiary);
-      border-left-color: var(--text-secondary);
     }
 
     .tool-item:focus-visible,
@@ -408,8 +406,8 @@
     }
 
     .tool-item.active {
-      border-left-color: var(--text-primary);
       background: var(--bg-tertiary);
+      box-shadow: inset 0 0 0 1px var(--border-hover);
     }
 
     .tool-name {
@@ -886,15 +884,15 @@
     }
 
     .ai-status.available {
-      border-left: 2px solid var(--success);
+      border-color: var(--success);
     }
 
     .ai-status.downloading {
-      border-left: 2px solid var(--warning);
+      border-color: var(--warning);
     }
 
     .ai-status.unavailable {
-      border-left: 2px solid var(--error);
+      border-color: var(--error);
     }
 
     .download-progress {
@@ -1094,8 +1092,7 @@
     .auth-info {
       padding: 12px 16px;
       background: var(--bg-primary);
-      border: 1px solid var(--border);
-      border-left: 2px solid var(--warning);
+      border: 1px solid var(--warning);
       font-size: 13px;
       color: var(--text-secondary);
       margin-bottom: 16px;
@@ -1103,11 +1100,11 @@
     }
 
     .auth-info.success {
-      border-left-color: var(--success);
+      border-color: var(--success);
     }
 
     .auth-info.error {
-      border-left-color: var(--error);
+      border-color: var(--error);
     }
 
     .auth-badge {
@@ -1391,8 +1388,7 @@
       padding: 14px 18px;
       background: transparent;
       cursor: pointer;
-      transition: all 0.15s;
-      border-left: 2px solid transparent;
+      transition: background 0.15s ease;
       border-bottom: 1px solid var(--border);
     }
 
@@ -1402,12 +1398,11 @@
 
     .resource-item:hover, .prompt-item:hover {
       background: var(--bg-tertiary);
-      border-left-color: var(--text-secondary);
     }
 
     .resource-item.active, .prompt-item.active {
-      border-left-color: var(--text-primary);
       background: var(--bg-tertiary);
+      box-shadow: inset 0 0 0 1px var(--border-hover);
     }
 
     .resource-uri, .prompt-name {
@@ -1619,9 +1614,9 @@
       max-width: 400px;
     }
 
-    .toast.success { border-left: 3px solid var(--success); }
-    .toast.error { border-left: 3px solid var(--error); }
-    .toast.info { border-left: 3px solid var(--text-secondary); }
+    .toast.success { border-color: var(--success); }
+    .toast.error { border-color: var(--error); }
+    .toast.info { border-color: var(--text-secondary); }
 
     .toast-icon {
       width: 16px;
@@ -1878,11 +1873,11 @@
     }
 
     .connection-indicator.connected {
-      border-left: 2px solid var(--success);
+      border-color: var(--success);
     }
 
     .connection-indicator.disconnected {
-      border-left: 2px solid var(--text-secondary);
+      border-color: var(--text-secondary);
     }
 
     /* Highlight Animation for Tools */
@@ -1957,7 +1952,7 @@
         <div class="logo-icon">MCP</div>
         <div>
           <h1>WebMCP Bridge</h1>
-          <div class="subtitle">Connect MCP Servers to Browser AI Agents</div>
+          <div class="subtitle">MCP servers for browser AI agents</div>
         </div>
       </div>
       <div class="header-controls">
@@ -2120,7 +2115,7 @@
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
                     d="M13 10V3L4 14h7v7l9-11h-7z" />
                 </svg>
-                <div>Connect to an MCP server to discover tools</div>
+                <div>Connect to a server to load tools</div>
                 <div class="empty-state-action">
                   <button id="focusServerUrlBtn">Enter Server URL</button>
                 </div>
@@ -2136,7 +2131,7 @@
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
                     d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
                 </svg>
-                <div>No prompts available from this server</div>
+                <div>No prompts</div>
               </div>
             </div>
           </div>
@@ -2149,7 +2144,7 @@
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
                     d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                 </svg>
-                <div>No resources available from this server</div>
+                <div>No resources</div>
               </div>
             </div>
           </div>
@@ -2208,7 +2203,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
                       d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                   </svg>
-                  <div>Select a tool and execute to see results</div>
+                  <div>Run a tool to view output</div>
                 </div>
               </div>
             </div>
@@ -4179,14 +4174,14 @@
       let statusHtml = '';
 
       if (navigator.modelContext) {
-        statusHtml += `<div style="margin-bottom: 8px; border-left: 2px solid var(--success); padding-left: 10px;">
-          <strong>WebMCP Available</strong> - Tools will be registered with navigator.modelContext for browser AI agents.
+        statusHtml += `<div style="margin-bottom: 8px; border: 1px solid var(--border); padding: 8px 10px; border-radius: 6px;">
+          <strong style="color: var(--success);">WebMCP Available</strong> — Tools register with navigator.modelContext.
         </div>`;
       } else {
-        statusHtml += `<div style="margin-bottom: 8px; border-left: 2px solid var(--error); padding-left: 10px;">
-          <strong>WebMCP Not Available</strong> - Enable in Chrome 146+:
+        statusHtml += `<div style="margin-bottom: 8px; border: 1px solid var(--border); padding: 8px 10px; border-radius: 6px;">
+          <strong style="color: var(--error);">WebMCP Unavailable</strong> — Enable in Chrome 146+:
           <ol style="margin: 4px 0 0 16px; line-height: 1.6; font-size: 10px;">
-            <li>Go to chrome://flags/#enable-webmcp-testing</li>
+            <li>Open chrome://flags/#enable-webmcp-testing</li>
             <li>Set to "Enabled" and relaunch</li>
           </ol>
         </div>`;
@@ -4248,8 +4243,8 @@
       }
 
       if (promptApiState.available) {
-        statusHtml += `<div style="border-left: 2px solid var(--success); padding-left: 10px;">
-          <strong>Prompt API Ready</strong> - Chat mode uses structured LLM tool calls.
+        statusHtml += `<div style="border: 1px solid var(--border); padding: 8px 10px; border-radius: 6px;">
+          <strong style="color: var(--success);">Prompt API Ready</strong> — Chat uses structured LLM tool calls.
         </div>`;
       } else if (promptApiState.availability === 'downloading') {
         const progressValue = getPromptApiDownloadProgressValue();
@@ -4261,13 +4256,13 @@
             </div>
             <div class="download-progress-label">${pct}%</div>
           </div>`;
-        statusHtml += `<div style="border-left: 2px solid var(--warning); padding-left: 10px;">
-          <strong>Prompt API Downloading</strong> - ${promptApiState.reason} Chat will unlock automatically when ready.
+        statusHtml += `<div style="border: 1px solid var(--border); padding: 8px 10px; border-radius: 6px;">
+          <strong style="color: var(--warning);">Prompt API Downloading</strong> — ${promptApiState.reason} Chat unlocks when ready.
           ${progressBlock}
         </div>`.trim();
       } else {
-        statusHtml += `<div style="border-left: 2px solid var(--error); padding-left: 10px;">
-          <strong>Prompt API Not Ready</strong> - ${promptApiState.reason}
+        statusHtml += `<div style="border: 1px solid var(--border); padding: 8px 10px; border-radius: 6px;">
+          <strong style="color: var(--error);">Prompt API Not Ready</strong> — ${promptApiState.reason}
         </div>`;
       }
 

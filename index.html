@@ -43,33 +43,35 @@
   }
   </script>
 
-  <!-- Fonts (non-render-blocking) -->
+  <!-- Fonts -->
+  <meta name="theme-color" content="#09090b">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@300;400;500;600;700&family=Alumni+Sans:wght@300;400;500;600&display=swap" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@300;400;500;600;700&family=Alumni+Sans:wght@300;400;500;600&display=swap"></noscript>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap">
 
   <style>
     /* ── Reset ── */
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-    /* ── Tokens ── */
+    /* ── /fun Obsidian Tokens ── */
     :root {
-      --bg-0: #050504;
-      --bg-1: #0c0b0a;
-      --bg-2: #141310;
-      --bg-3: #1c1b18;
-      --text-0: #f0ede8;
-      --text-1: #c4c0b8;
-      --text-2: #918f87;
-      --accent: #f5c542;
-      --accent-muted: #c9a035;
-      --border: #2a2825;
-      --border-hover: #3d3a35;
-      --r-md: 8px;
+      --bg-0: #09090b;
+      --bg-1: #121215;
+      --bg-2: #18181c;
+      --bg-3: #1e1e24;
+      --text-0: #f4f4f5;
+      --text-1: #d4d4d8;
+      --text-2: #a1a1aa;
+      --text-3: #71717a;
+      --accent: #ffffff;
+      --accent-muted: #a1a1aa;
+      --border: #27272a;
+      --border-hover: #3f3f46;
+      --r-md: 12px;
       --r-lg: 12px;
-      --font: 'Albert Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-      --font-display: 'Alumni Sans', sans-serif;
+      --font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-display: 'Space Grotesk', -apple-system, sans-serif;
+      --font-mono: 'Space Mono', ui-monospace, Menlo, monospace;
     }
 
     body {
@@ -79,214 +81,277 @@
       line-height: 1.6;
       -webkit-font-smoothing: antialiased;
       min-height: 100dvh;
+      overflow-x: hidden;
     }
 
     a { color: inherit; text-decoration: none; }
 
-    /* ── Grain ── */
-    .grain {
-      position: fixed; inset: 0; z-index: 9999;
-      pointer-events: none; opacity: 0.03;
-      background: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+    /* ── Ambient 48px Grid (matches /fun) ── */
+    .grid-bg {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.035) 0%, transparent 60%),
+        linear-gradient(to right, rgba(255, 255, 255, 0.015) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.015) 1px, transparent 1px);
+      background-size: 100% 100%, 48px 48px, 48px 48px;
     }
 
     /* ── Layout ── */
     .container {
-      max-width: 1100px;
+      max-width: 960px;
       margin: 0 auto;
-      padding: 0 clamp(1.25rem, 4vw, 4rem);
+      padding: 0 1.5rem;
+      position: relative;
+      z-index: 1;
     }
-
-    /* ── Header ── */
-    .site-header {
-      padding: 1.5rem 0;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .site-header__brand {
-      font-family: var(--font-display);
-      font-size: 1.4rem;
-      font-weight: 500;
-      color: var(--text-0);
-      letter-spacing: 0.02em;
-    }
-
-    .site-header__links { display: flex; gap: 1.25rem; align-items: center; }
-
-    .site-header__links a {
-      color: var(--text-2);
-      font-size: 0.8rem;
-      transition: color 0.2s;
-    }
-    .site-header__links a:hover { color: var(--text-0); }
 
     /* ── Hero ── */
     .hero {
-      padding: 5rem 0 3.5rem;
+      padding: 4.5rem 0 1.75rem;
       text-align: center;
+      max-width: 700px;
+      margin: 0 auto;
     }
 
     .hero__eyebrow {
-      display: inline-block;
-      font-size: 0.7rem;
-      font-weight: 600;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      letter-spacing: 0.03em;
+      color: var(--text-3);
       margin-bottom: 1.25rem;
     }
+    .hero__eyebrow a {
+      color: var(--text-2);
+      transition: color 0.15s;
+    }
+    .hero__eyebrow a:hover { color: #ffffff; }
 
     .hero__title {
       font-family: var(--font-display);
-      font-size: clamp(2.5rem, 6vw, 4.5rem);
-      font-weight: 600;
-      color: var(--text-0);
+      font-size: clamp(2.5rem, 7vw, 4rem);
+      font-weight: 700;
+      color: #ffffff;
       line-height: 1.05;
-      letter-spacing: -0.02em;
-      margin-bottom: 1rem;
+      letter-spacing: -0.04em;
+      margin-bottom: 0.75rem;
     }
 
     .hero__subtitle {
-      font-size: 1.05rem;
+      font-size: 1.02rem;
       color: var(--text-2);
       max-width: 500px;
       margin: 0 auto;
       line-height: 1.6;
-      font-weight: 300;
     }
 
     .hero__byline {
-      margin-top: 1.5rem;
-      font-size: 0.75rem;
-      color: var(--text-2);
+      margin-top: 1rem;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
     .hero__byline a {
-      color: var(--accent-muted);
+      color: var(--text-2);
       text-decoration: underline;
-      text-underline-offset: 2px;
+      text-underline-offset: 3px;
     }
-    .hero__byline a:hover { color: var(--accent); }
+    .hero__byline a:hover { color: #ffffff; }
+
+    /* ── Search Controls ── */
+    .controls-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 0.75rem 0 2.25rem;
+    }
+    .search-input {
+      flex: 1;
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
+    }
+    .search-input:focus {
+      border-color: #52525b;
+      background: #151518;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.05);
+    }
+    .stats-count {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-3);
+      white-space: nowrap;
+      min-width: 110px;
+      text-align: right;
+    }
 
     /* ── Section ── */
-    .section { margin-bottom: 4rem; }
+    .section { margin-bottom: 3.25rem; }
 
     .section__label {
-      font-size: 0.75rem;
-      font-weight: 600;
-      letter-spacing: 0.14em;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
       text-transform: uppercase;
-      color: var(--text-2);
-      margin-bottom: 1.25rem;
+      color: var(--text-3);
+      margin-bottom: 1rem;
     }
 
     /* ── Featured Grid ── */
     .featured-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-      gap: 0.75rem;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
     }
 
     .featured-card {
-      padding: 2rem 1.75rem;
+      padding: 22px;
       background: var(--bg-1);
       border: 1px solid var(--border);
       border-radius: var(--r-md);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      min-height: 200px;
-      transition: background 0.25s, border-color 0.25s;
+      min-height: 185px;
+      transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+                  border-color 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+                  background-color 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+                  box-shadow 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
     }
 
-    .featured-card:hover { background: var(--bg-2); border-color: var(--border-hover); }
+    .featured-card:hover,
+    .featured-card:focus-visible {
+      background: var(--bg-2);
+      border-color: var(--border-hover);
+      transform: translateY(-2px);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      outline: none;
+    }
+    .featured-card:focus-visible {
+      box-shadow: 0 0 0 2px #ffffff, 0 12px 30px rgba(0, 0, 0, 0.5);
+    }
 
     .featured-card__name {
-      font-size: 1.2rem;
+      font-family: var(--font-display);
+      font-size: 1.15rem;
       font-weight: 600;
-      color: var(--text-0);
-      margin-bottom: 0.5rem;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      margin-bottom: 0.45rem;
     }
 
     .featured-card__desc {
-      font-size: 0.92rem;
+      font-size: 0.88rem;
       color: var(--text-2);
       line-height: 1.55;
       flex: 1;
     }
 
-    .featured-card__tag {
-      margin-top: 1.25rem;
-      font-size: 0.65rem;
-      font-weight: 500;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--accent-muted);
+    .featured-card__meta {
+      margin-top: 1.15rem;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.03em;
+      color: var(--text-3);
     }
 
     /* ── App Grid ── */
     .app-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-      gap: 0.75rem;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
     }
 
     .app-card {
-      padding: 1.5rem 1.35rem;
+      padding: 20px;
       background: var(--bg-1);
       border: 1px solid var(--border);
       border-radius: var(--r-md);
-      transition: background 0.25s, border-color 0.25s;
+      transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+                  border-color 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+                  background-color 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+                  box-shadow 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
       display: block;
     }
 
-    .app-card:hover { background: var(--bg-2); border-color: var(--border-hover); }
-
-    .app-card__name {
-      font-size: 1rem;
-      font-weight: 600;
-      color: var(--text-0);
-      margin-bottom: 0.4rem;
-      transition: color 0.2s;
+    .app-card:hover,
+    .app-card:focus-visible {
+      background: var(--bg-2);
+      border-color: var(--border-hover);
+      transform: translateY(-2px);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      outline: none;
+    }
+    .app-card:focus-visible {
+      box-shadow: 0 0 0 2px #ffffff, 0 12px 30px rgba(0, 0, 0, 0.5);
     }
 
-    .app-card:hover .app-card__name { color: var(--accent); }
+    .app-card__name {
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      margin-bottom: 0.35rem;
+    }
 
     .app-card__desc {
-      font-size: 0.88rem;
+      font-size: 0.85rem;
       color: var(--text-2);
       line-height: 1.55;
     }
 
-    /* ── Compact Grid (Creative / Chrome AI) ── */
+    /* ── Compact Grid ── */
     .compact-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-      gap: 0.75rem;
+      grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+      gap: 12px;
     }
 
     .compact-card {
-      padding: 1.15rem;
+      padding: 16px;
       background: var(--bg-1);
       border: 1px solid var(--border);
       border-radius: var(--r-md);
-      text-align: center;
-      transition: background 0.25s, border-color 0.25s;
+      text-align: left;
+      transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+                  border-color 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+                  background-color 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
       display: block;
     }
 
-    .compact-card:hover { background: var(--bg-2); border-color: var(--border-hover); }
-
-    .compact-card__name {
-      font-size: 0.9rem;
-      font-weight: 600;
-      color: var(--text-0);
-      transition: color 0.2s;
+    .compact-card:hover,
+    .compact-card:focus-visible {
+      background: var(--bg-2);
+      border-color: var(--border-hover);
+      transform: translateY(-2px);
+      outline: none;
+    }
+    .compact-card:focus-visible {
+      box-shadow: 0 0 0 2px #ffffff;
     }
 
-    .compact-card:hover .compact-card__name { color: var(--accent); }
+    .compact-card__name {
+      font-family: var(--font-display);
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: #ffffff;
+    }
 
     .compact-card__desc {
       font-size: 0.78rem;
@@ -298,48 +363,66 @@
     /* ── Footer ── */
     .footer {
       border-top: 1px solid var(--border);
-      padding: 2.5rem 0;
+      padding: 2rem 0;
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.72rem;
-      color: var(--text-2);
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-3);
     }
 
-    .footer a {
-      color: var(--accent-muted);
-      text-decoration: underline;
-      text-underline-offset: 2px;
-      transition: color 0.2s;
-    }
-    .footer a:hover { color: var(--accent); }
+    .footer a { color: var(--text-2); text-decoration: none; }
+    .footer a:hover { color: #ffffff; }
 
     /* ── Responsive ── */
     @media (max-width: 768px) {
       .featured-grid { grid-template-columns: 1fr; }
       .app-grid { grid-template-columns: 1fr 1fr; }
-      .compact-grid { grid-template-columns: repeat(3, 1fr); }
-      .hero { padding: 3rem 0 2.5rem; }
-      .site-header__links .gh-text { display: none; }
+      .compact-grid { grid-template-columns: repeat(2, 1fr); }
+      .hero { padding: 3rem 0 1.5rem; }
+      .controls-bar { flex-direction: column; align-items: stretch; }
+      .stats-count { text-align: left; }
     }
 
     @media (max-width: 480px) {
       .app-grid { grid-template-columns: 1fr; }
-      .compact-grid { grid-template-columns: repeat(2, 1fr); }
+      .compact-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
-<div class="grain" aria-hidden="true"></div>
+<div class="grid-bg" aria-hidden="true"></div>
 
 <div class="container">
 
   <!-- Hero -->
   <section class="hero">
-    <span class="hero__eyebrow">Open Source · Browser-First</span>
+    <nav class="hero__eyebrow" aria-label="Breadcrumb">
+      <a href="https://h3manth.com">&larr; h3manth.com</a>
+      <span>/</span>
+      <span>ai</span>
+    </nav>
     <h1 class="hero__title">AI Experiments</h1>
-    <p class="hero__subtitle">A collection of AI experiments. Most run on-device, right in your browser. No servers, no cloud.</p>
-    <p class="hero__byline">by <a href="https://h3manth.com">Hemanth HM</a></p>
+    <p class="hero__subtitle">On-device AI tools running directly in your browser. No servers, no cloud.</p>
+    <div class="hero__byline">
+      <span>by <a href="https://h3manth.com">Hemanth HM</a></span>
+      <span>&middot;</span>
+      <a href="/fun/">/fun</a>
+      <span>&middot;</span>
+      <a href="/tools/">/tools</a>
+      <span>&middot;</span>
+      <a href="/mcps/">/mcps</a>
+      <span>&middot;</span>
+      <a href="/papers/">/papers</a>
+    </div>
+  </section>
+
+  <section class="controls-bar" aria-label="Filter AI experiments">
+    <input id="ai-search" class="search-input" type="search" placeholder="Search AI experiments...">
+    <span class="stats-count" id="ai-count">55 experiments</span>
   </section>
 
   <main>
@@ -352,70 +435,77 @@
             <div class="featured-card__name">sysd</div>
             <div class="featured-card__desc">Local-first distributed systems workbench combining Excalidraw scene-graph diagnostics, 11 Staff+ reference blueprints, Free-Flow practice, Cactus Needle 3 + Whistle WASM, and Kokoro TTS.</div>
           </div>
-          <div class="featured-card__tag">WASM · Excalidraw · Kokoro TTS</div>
+          <div class="featured-card__meta">WASM · Excalidraw · Kokoro TTS</div>
         </a>
         <a href="./ninada/" class="featured-card">
           <div>
             <div class="featured-card__name">Ninada (निनाद)</div>
             <div class="featured-card__desc">Sub-second in-browser 24 kHz streaming TTS across Classical Sanskrit, English, and 10 Indian languages via 48 capability-routed HiFi-GAN &amp; iSTFTNet ONNX voices.</div>
           </div>
-          <div class="featured-card__tag">ONNX · WebGPU &amp; WASM · 12 Languages</div>
+          <div class="featured-card__meta">ONNX · WebGPU &amp; WASM · 12 Languages</div>
+        </a>
+        <a href="./raga/" class="featured-card">
+          <div>
+            <div class="featured-card__name">Rāga Studio (राग)</div>
+            <div class="featured-card__desc">100 Hindustani &amp; Carnatic rāgas with zero-cost Just-Intonation Web Audio Tanpura, Plomp-Levelt consonance, procedural random rāga synthesis, and Gemini Lyria 4 48 kHz generation.</div>
+          </div>
+          <div class="featured-card__meta">Lyria 4 · Just Intonation · 100 Rāgas</div>
         </a>
         <a href="./swanada/" class="featured-card">
           <div>
             <div class="featured-card__name">Swanada (स्वनद)</div>
             <div class="featured-card__desc">Sub-second in-browser 16 kHz streaming speech-to-text across Classical Sanskrit, Indian English, and 10 Indian languages via shared Conformer INT8 + 515 KB CTC heads.</div>
           </div>
-          <div class="featured-card__tag">ONNX · WASM SIMD · 12 Languages</div>
+          <div class="featured-card__meta">ONNX · WASM SIMD · 12 Languages</div>
         </a>
         <a href="./xkcd-bench/" class="featured-card">
           <div>
             <div class="featured-card__name">XKCD-Bench</div>
             <div class="featured-card__desc">Blind multimodal humor &amp; reverse comic search benchmark across 32 frontier LLMs (Gemini 4 Carbon, Muse Wonder, Kimi K3.1 Pro, Claude Fable 5.2, GPT-6 Astra Pro, Grok 4.7) and 891 strips.</div>
           </div>
-          <div class="featured-card__tag">Eval · Gemini 4 Carbon · TypeSafe</div>
+          <div class="featured-card__meta">Eval · Gemini 4 Carbon · TypeSafe</div>
         </a>
         <a href="./ddx/" class="featured-card">
           <div>
             <div class="featured-card__name">DDx · Differential</div>
             <div class="featured-card__desc">Science-baked clinical differential diagnosis &amp; bedside triage across 49 ICD-10 pathologies via QMR-DT Bayesian networks and OpenJev Qwen3.5-4B WASM.</div>
           </div>
-          <div class="featured-card__tag">WASM · QMR-DT · OpenJev</div>
+          <div class="featured-card__meta">WASM · QMR-DT · OpenJev</div>
         </a>
         <a href="./eloquent/" class="featured-card">
           <div>
             <div class="featured-card__name">Eloquent Web</div>
             <div class="featured-card__desc">On-device AI dictation powered by Gemma 4 and WebGPU. Speak naturally, get polished text.</div>
           </div>
-          <div class="featured-card__tag">WebGPU · Gemma 4</div>
+          <div class="featured-card__meta">WebGPU · Gemma 4</div>
         </a>
         <a href="./pocket-voice/" class="featured-card">
           <div>
             <div class="featured-card__name">Pocket Voice</div>
             <div class="featured-card__desc">Clone any voice in your browser. Record, clone, and speak, 100% client-side via ONNX.</div>
           </div>
-          <div class="featured-card__tag">ONNX · Voice Cloning</div>
+          <div class="featured-card__meta">ONNX · Voice Cloning</div>
         </a>
         <a href="./visual-narrator/" class="featured-card">
           <div>
             <div class="featured-card__name">Visual Narrator</div>
             <div class="featured-card__desc">Visual storytelling powered by Qwen 3.5 0.8B running via WebGPU.</div>
           </div>
-          <div class="featured-card__tag">WebGPU · Qwen 3.5</div>
+          <div class="featured-card__meta">WebGPU · Qwen 3.5</div>
         </a>
         <a href="./emtools/" class="featured-card">
           <div>
             <div class="featured-card__name">EM Tools</div>
             <div class="featured-card__desc">Engineering management toolkit for team leads and managers.</div>
           </div>
-          <div class="featured-card__tag">Productivity</div>
+          <div class="featured-card__meta">Productivity</div>
         </a>
         <a href="./pmtools/" class="featured-card">
           <div>
             <div class="featured-card__name">PM Tools</div>
             <div class="featured-card__desc">AI utilities for specs, PRDs, and product planning.</div>
           </div>
-          <div class="featured-card__tag">Productivity</div>
+          <div class="featured-card__meta">Productivity</div>
         </a>
       </div>
     </section>
@@ -641,10 +731,34 @@
 
   <!-- Footer -->
   <footer class="footer">
-    <span>Built with ❤️ by <a href="https://h3manth.com">Hemanth HM</a></span>
-    <span>Open Source · <a href="https://github.com/hemanth">GitHub</a></span>
+    <span><a href="https://h3manth.com">h3manth.com</a>/ai</span>
+    <span><a href="https://github.com/hemanth">GitHub</a></span>
   </footer>
 </div>
 
+<script>
+(function () {
+  const input = document.getElementById('ai-search');
+  const countEl = document.getElementById('ai-count');
+  const cards = Array.from(document.querySelectorAll('main a'));
+  const sections = Array.from(document.querySelectorAll('main section.section'));
+  if (countEl) countEl.textContent = `${cards.length} experiments`;
+  if (!input) return;
+  input.addEventListener('input', () => {
+    const q = input.value.toLowerCase().trim();
+    let shown = 0;
+    cards.forEach((c) => {
+      const ok = !q || c.textContent.toLowerCase().includes(q) || (c.getAttribute('href') || '').toLowerCase().includes(q);
+      c.style.display = ok ? '' : 'none';
+      if (ok) shown++;
+    });
+    sections.forEach((s) => {
+      const any = Array.from(s.querySelectorAll('a')).some((a) => a.style.display !== 'none');
+      s.style.display = any ? '' : 'none';
+    });
+    if (countEl) countEl.textContent = `${shown} of ${cards.length} experiments`;
+  });
+})();
+</script>
 </body>
 </html>

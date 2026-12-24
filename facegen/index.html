@@ -107,6 +107,11 @@
             display: block;
         }
 
+        .result img:not([src]),
+        .result img[src=""] {
+            display: none;
+        }
+
         @media (max-width: 640px) {
             body {
                 padding: 1.5rem 1rem;
@@ -132,7 +137,7 @@
         <button id="generateBtn">Generate Face</button>
 
         <div id="result" class="result">
-            <img id="faceImage" alt="Generated face">
+            <img id="faceImage" alt="Generated face" hidden>
         </div>
 
         <div class="demo-embed">
@@ -184,6 +189,7 @@
 
                 if (data.predictions && data.predictions[0]) {
                     faceImage.src = `data:image/png;base64,${data.predictions[0].bytesBase64Encoded}`;
+                    faceImage.hidden = false;
                     result.classList.add('show');
                 } else {
                     throw new Error('No image generated');

@@ -4,310 +4,698 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Talk to Chrome AI</title>
+    <meta name="description" content="Voice and text interface for Chrome's built-in Gemini Nano LanguageModel API.">
+    <link rel="canonical" href="https://h3manth.com/ai/chromeai/talk/">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a0a0a'/%3E%3Cpath d='M16 7a3.5 3.5 0 0 0-3.5 3.5v5a3.5 3.5 0 0 0 7 0v-5A3.5 3.5 0 0 0 16 7Z' fill='none' stroke='%23f4f4f2' stroke-width='2'/%3E%3Cpath d='M10 15.5a6 6 0 0 0 12 0M16 21.5V25' fill='none' stroke='%23f4f4f2' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
     <style>
         *, *::before, *::after {
             box-sizing: border-box;
-        }
-        
-        :root {
-            --primary: #e8e8e8;
-            --secondary: #888;
-            --background: #050505;
-            --text: #e8e8e8;
-            --card: #0a0a0a;
+            margin: 0;
+            padding: 0;
         }
 
-        [data-theme="dark"] {
-            --primary: #e8e8e8;
-            --secondary: #888;
-            --background: #050505;
-            --text: #e8e8e8;
-            --card: #0a0a0a;
+        :root {
+            --bg: #070708;
+            --surface: #111113;
+            --surface-hover: #18181b;
+            --border: rgba(255, 255, 255, 0.12);
+            --border-strong: rgba(255, 255, 255, 0.28);
+            --text: #f4f4f2;
+            --text-muted: #9a9aa0;
+            --accent: #f4f4f2;
+            --accent-ink: #070708;
+            --warn-text: #fde68a;
+            --warn-border: rgba(253, 230, 138, 0.28);
+            --warn-bg: rgba(253, 230, 138, 0.06);
+        }
+
+        [data-theme="light"] {
+            --bg: #f8f7f4;
+            --surface: #ffffff;
+            --surface-hover: #f1f0ec;
+            --border: rgba(15, 15, 18, 0.12);
+            --border-strong: rgba(15, 15, 18, 0.3);
+            --text: #111113;
+            --text-muted: #5a5a62;
+            --accent: #111113;
+            --accent-ink: #f8f7f4;
+            --warn-text: #854d0e;
+            --warn-border: rgba(133, 77, 14, 0.24);
+            --warn-bg: rgba(133, 77, 14, 0.05);
         }
 
         body {
             font-family: 'Inter', system-ui, -apple-system, sans-serif;
             font-size: 15px;
-            background-color: var(--background);
+            line-height: 1.55;
+            background-color: var(--bg);
             color: var(--text);
-            margin: 0;
-            min-height: 100vh;
+            min-height: 100dvh;
             display: flex;
-            justify-content: center;
-            align-items: center;
             flex-direction: column;
             transition: background-color 0.15s ease, color 0.15s ease;
         }
 
-        .header {
-            position: fixed;
-            top: 20px;
-            left: 0;
-            right: 0;
+        .topbar {
+            width: 100%;
+            max-width: 720px;
+            margin: 0 auto;
+            padding: 20px 24px;
             display: flex;
+            align-items: center;
             justify-content: space-between;
-            padding: 0 20px;
-            z-index: 10;
+            gap: 16px;
         }
 
-        @keyframes slideDown {
-            from { opacity: 0; transform: translateY(-10px); }
-            to { opacity: 1; transform: translateY(0); }
+        .brand {
+            font-family: 'Space Grotesk', system-ui, sans-serif;
+            font-size: 1.05rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
         }
 
-        @keyframes pulse {
-            0% { transform: scale(1); opacity: 0.6; }
-            100% { transform: scale(1.4); opacity: 0; }
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
         }
 
-        .lang-option {
-            padding: 8px 12px;
+        .icon-btn {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-muted);
             cursor: pointer;
-            border-radius: 6px;
-            transition: all 0.15s ease;
+            height: 36px;
+            padding: 0 10px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            font: inherit;
+            font-size: 0.82rem;
+            transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
         }
 
-        .lang-option:hover {
-            background: #1a1a1a;
-            color: #fff;
+        .icon-btn:hover {
+            color: var(--text);
+            border-color: var(--border-strong);
+            background: var(--surface-hover);
         }
 
-        .theme-toggle {
-            background: none;
-            border: 1px solid #1a1a1a;
-            border-radius: 6px;
-            color: #888;
-            cursor: pointer;
-            padding: 10px;
-            transition: all 0.15s ease;
+        .icon-btn:focus-visible,
+        .voice-circle:focus-visible,
+        .prompt-input:focus-visible,
+        .send-btn:focus-visible {
+            outline: 2px solid var(--text);
+            outline-offset: 2px;
         }
 
-        .theme-toggle:hover {
-            color: #e8e8e8;
-            border-color: #333;
+        main {
+            flex: 1;
+            width: 100%;
+            max-width: 720px;
+            margin: 0 auto;
+            padding: 16px 24px 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 24px;
+        }
+
+        .stage {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+            text-align: center;
+            width: 100%;
         }
 
         .voice-circle {
-            width: 150px;
-            height: 150px;
+            width: 140px;
+            height: 140px;
             border-radius: 50%;
-            background-color: #111;
-            border: 1px solid #1a1a1a;
+            background-color: var(--surface);
+            border: 1px solid var(--border);
             display: flex;
             justify-content: center;
             align-items: center;
             cursor: pointer;
             position: relative;
-            transition: all 0.15s ease;
+            color: var(--text);
+            transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
         }
 
-        .voice-circle:hover {
-            transform: scale(1.05);
-            border-color: #333;
-            background-color: #1a1a1a;
+        .voice-circle:hover:not(:disabled) {
+            transform: scale(1.03);
+            border-color: var(--border-strong);
+            background-color: var(--surface-hover);
+        }
+
+        .voice-circle:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
         }
 
         .voice-circle::before {
             content: '';
             position: absolute;
-            width: 100%;
-            height: 100%;
+            inset: -1px;
             border-radius: 50%;
-            border: 1px solid #888;
-            animation: pulse 2s infinite;
+            border: 1px solid var(--text);
             opacity: 0;
+            pointer-events: none;
         }
 
         .listening .voice-circle {
-            background-color: #e8e8e8;
-            border-color: #e8e8e8;
+            background-color: var(--accent);
+            border-color: var(--accent);
+            color: var(--accent-ink);
         }
 
-        .listening .voice-circle .icon {
-            color: #050505;
+        .listening .voice-circle::before {
+            animation: pulse 1.8s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 0.55; }
+            100% { transform: scale(1.36); opacity: 0; }
         }
 
         .icon {
-            width: 40px;
-            height: 40px;
-            color: #888;
-            transition: color 0.15s ease;
-        }
-
-        .voice-circle:hover .icon {
-            color: #e8e8e8;
+            width: 38px;
+            height: 38px;
         }
 
         .status-text {
-            font-family: 'Space Grotesk', sans-serif;
-            margin-top: 24px;
-            font-size: 16px;
+            font-family: 'Space Grotesk', system-ui, sans-serif;
+            font-size: 1.05rem;
             font-weight: 600;
-            text-align: center;
-            color: #888;
             letter-spacing: -0.01em;
+            min-height: 1.6rem;
         }
 
-        .transcript {
-            margin-top: 20px;
-            max-width: 340px;
+        .status-sub {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            min-height: 1.3rem;
+        }
+
+        .composer {
+            width: 100%;
+            max-width: 560px;
+            display: flex;
+            gap: 8px;
+        }
+
+        .prompt-input {
+            flex: 1;
+            min-width: 0;
+            height: 44px;
+            padding: 0 14px;
+            background: var(--surface);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            font: inherit;
+            font-size: 0.92rem;
+        }
+
+        .prompt-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .send-btn {
+            height: 44px;
+            padding: 0 18px;
+            border-radius: 10px;
+            border: 1px solid var(--accent);
+            background: var(--accent);
+            color: var(--accent-ink);
+            font: inherit;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.15s ease;
+        }
+
+        .send-btn:hover:not(:disabled) {
+            opacity: 0.88;
+        }
+
+        .send-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .setup-card {
+            width: 100%;
+            max-width: 560px;
+            background: var(--warn-bg);
+            border: 1px solid var(--warn-border);
+            border-radius: 12px;
+            padding: 16px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .setup-card[hidden] {
+            display: none;
+        }
+
+        .setup-title {
+            font-family: 'Space Grotesk', system-ui, sans-serif;
+            font-size: 0.92rem;
+            font-weight: 600;
+            color: var(--warn-text);
+        }
+
+        .setup-copy {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .setup-steps {
+            list-style: decimal;
+            padding-left: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            font-size: 0.84rem;
+            color: var(--text);
+        }
+
+        .setup-steps code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 0.8rem;
+            padding: 1px 5px;
+            border-radius: 4px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            word-break: break-all;
+        }
+
+        .conversation {
+            width: 100%;
+            max-width: 560px;
+            min-height: 96px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .msg {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .msg-role {
+            font-size: 0.72rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-muted);
+        }
+
+        .msg-body {
+            white-space: pre-wrap;
+            word-break: break-word;
+            font-size: 0.92rem;
+        }
+
+        .interim-line {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            min-height: 1.4rem;
             text-align: center;
-            min-height: 60px;
-            color: #e8e8e8;
-            line-height: 1.7;
         }
     </style>
 </head>
 <body>
-    <div class="header">
-        <button class="theme-toggle" id="themeToggle">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-        </button>
-    </div>
-    
-    <div class="voice-circle" id="voiceCircle">
-        <svg class="icon" id="micIcon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
-            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-            <line x1="12" x2="12" y1="19" y2="22"/>
-        </svg>
-    </div>
-    <div class="status-text" id="statusText">Tap to speak</div>
-    <div class="transcript" id="transcript"></div>
+    <header class="topbar">
+        <h1 class="brand">Talk to Chrome AI</h1>
+        <div class="topbar-actions">
+            <button type="button" class="icon-btn" id="stopSpeechBtn" hidden>Stop audio</button>
+            <button type="button" class="icon-btn" id="resetBtn" hidden>Clear</button>
+            <button type="button" class="icon-btn" id="themeToggle" aria-label="Toggle color theme">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <main>
+        <section class="stage" aria-label="Voice controls">
+            <button type="button" class="voice-circle" id="voiceCircle" aria-label="Start voice input">
+                <svg class="icon" id="micIcon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                    <line x1="12" x2="12" y1="19" y2="22"/>
+                </svg>
+            </button>
+            <div class="status-text" id="statusText" role="status" aria-live="polite">Checking Chrome Built-in AI…</div>
+            <div class="status-sub" id="statusSub">On-device Gemini Nano via the Prompt API and Web Speech API</div>
+            <div class="interim-line" id="interimLine"></div>
+        </section>
+
+        <form class="composer" id="promptForm">
+            <input
+                type="text"
+                class="prompt-input"
+                id="promptInput"
+                placeholder="Type a message or tap the microphone…"
+                autocomplete="off"
+            >
+            <button type="submit" class="send-btn" id="sendBtn">Send</button>
+        </form>
+
+        <section class="setup-card" id="setupCard" hidden aria-label="Enable Chrome Built-in AI">
+            <div class="setup-title" id="setupTitle">Chrome Built-in AI is not active in this browser</div>
+            <p class="setup-copy" id="setupCopy">This app runs Gemini Nano locally using Chrome's Prompt API.</p>
+            <ol class="setup-steps">
+                <li>Use Chrome Desktop 138 or newer.</li>
+                <li>Open <code>chrome://flags/#prompt-api-for-gemini-nano</code> and set it to <strong>Enabled</strong>.</li>
+                <li>Open <code>chrome://flags/#optimization-guide-on-device-model</code> and set it to <strong>Enabled BypassPerfRequirement</strong>.</li>
+                <li>Restart Chrome and reload this page. Check download status at <code>chrome://on-device-internals</code>.</li>
+            </ol>
+        </section>
+
+        <section class="conversation" id="conversation" aria-label="Conversation"></section>
+    </main>
 
     <script>
         const voiceCircle = document.getElementById('voiceCircle');
         const statusText = document.getElementById('statusText');
-        const transcriptDiv = document.getElementById('transcript');
+        const statusSub = document.getElementById('statusSub');
+        const interimLine = document.getElementById('interimLine');
+        const promptForm = document.getElementById('promptForm');
+        const promptInput = document.getElementById('promptInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const setupCard = document.getElementById('setupCard');
+        const setupTitle = document.getElementById('setupTitle');
+        const setupCopy = document.getElementById('setupCopy');
+        const conversation = document.getElementById('conversation');
         const themeToggle = document.getElementById('themeToggle');
-        
-        let isListening = false;
-        let currentLanguage = 'en-US';
-        let recognition;
-        let synth = window.speechSynthesis;
-        let bestVoice = null;
+        const resetBtn = document.getElementById('resetBtn');
+        const stopSpeechBtn = document.getElementById('stopSpeechBtn');
 
-        // Ranked voice preferences (first match wins)
-        const PREFERRED = [
-          'Google UK English Female',
-          'Google US English',
-          'Samantha',           // macOS premium
-          'Karen',              // macOS Australian
-          'Daniel',             // macOS British
-          'Moira',              // macOS Irish
-          'Tessa',              // macOS South African
-          'Fiona',              // macOS Scottish
+        const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+        const synth = window.speechSynthesis || null;
+
+        let isListening = false;
+        let isBusy = false;
+        let recognition = null;
+        let session = null;
+        let bestVoice = null;
+        let aiApiMode = null; // 'global' | 'window.ai' | null
+
+        const PREFERRED_VOICES = [
+            'Google UK English Female',
+            'Google US English',
+            'Samantha',
+            'Karen',
+            'Daniel',
+            'Moira',
+            'Tessa',
+            'Fiona',
         ];
 
         function loadVoices() {
+            if (!synth) return;
             const all = synth.getVoices();
-            const enVoices = all.filter(v => v.lang.startsWith('en'));
-            // Pick the highest-ranked preferred voice available
-            for (const name of PREFERRED) {
+            const enVoices = all.filter(v => v.lang && v.lang.startsWith('en'));
+            for (const name of PREFERRED_VOICES) {
                 const match = enVoices.find(v => v.name === name);
                 if (match) { bestVoice = match; return; }
             }
-            // Fallback: any en-US voice
             bestVoice = enVoices.find(v => v.lang === 'en-US') || enVoices[0] || null;
         }
-        loadVoices();
-        if (synth.onvoiceschanged !== undefined) {
-            synth.onvoiceschanged = loadVoices;
-        }
-
-        // Check LanguageModel support 
-        if (typeof LanguageModel === 'undefined') {
-            statusText.textContent = "No Support for LanguageModel API";
+        if (synth) {
+            loadVoices();
+            if ('onvoiceschanged' in synth) synth.onvoiceschanged = loadVoices;
         }
 
         // Theme toggle
+        const savedTheme = localStorage.getItem('chromeai-talk-theme');
+        if (savedTheme === 'light' || savedTheme === 'dark') {
+            document.documentElement.setAttribute('data-theme', savedTheme);
+        }
         themeToggle.addEventListener('click', () => {
-            document.body.setAttribute('data-theme', 
-                document.body.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+            const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-theme', next);
+            localStorage.setItem('chromeai-talk-theme', next);
         });
 
-        // Speech recognition initialization
-        function initializeSpeechRecognition() {
-            if (!('webkitSpeechRecognition' in window)) {
-                alert('Speech recognition is not supported in this browser.');
-                return null;
-            }
-            
-            const recognition = new webkitSpeechRecognition();
-            recognition.continuous = false;
-            recognition.interimResults = true;
-            recognition.lang = currentLanguage;
+        function appendMessage(role, text) {
+            const card = document.createElement('div');
+            card.className = 'msg';
+            const roleEl = document.createElement('div');
+            roleEl.className = 'msg-role';
+            roleEl.textContent = role;
+            const bodyEl = document.createElement('div');
+            bodyEl.className = 'msg-body';
+            bodyEl.textContent = text;
+            card.append(roleEl, bodyEl);
+            conversation.appendChild(card);
+            resetBtn.hidden = false;
+            return bodyEl;
+        }
 
-            recognition.onstart = () => {
-                isListening = true;
-                document.body.classList.add('listening');
-                statusText.textContent = 'Listening...';
-            };
+        function setReadyState(ready, headline, detail) {
+            statusText.textContent = headline;
+            statusSub.textContent = detail;
+            voiceCircle.disabled = !ready || !SpeechRecognitionCtor;
+            promptInput.disabled = !ready;
+            sendBtn.disabled = !ready;
+            setupCard.hidden = ready;
+        }
 
-            recognition.onend = () => {
-                isListening = false;
-                document.body.classList.remove('listening');
-                statusText.textContent = 'Tap to speak';
-            };
-
-            recognition.onresult = async (event) => {
-                const transcript = Array.from(event.results)
-                    .map(result => result[0].transcript)
-                    .join('');
-                
-                transcriptDiv.textContent = transcript;
-                
-                if (event.results[0].isFinal) {
-                    statusText.textContent = 'Thinking...';
-                    const assistant = await LanguageModel.create({
+        async function detectChromeAI() {
+            try {
+                if (typeof LanguageModel !== 'undefined' && typeof LanguageModel.availability === 'function') {
+                    const availability = await LanguageModel.availability({
                         expectedInputs: [{ type: 'text', languages: ['en'] }],
                         expectedOutputs: [{ type: 'text', languages: ['en'] }]
                     });
-                    const reply = await assistant.prompt(transcript);
-                    speakResponse(reply);
+                    if (availability === 'available' || availability === 'readily') {
+                        aiApiMode = 'global';
+                        setReadyState(
+                            true,
+                            SpeechRecognitionCtor ? 'Tap to speak' : 'Ready to chat',
+                            SpeechRecognitionCtor
+                                ? 'Gemini Nano ready. Speak or type below.'
+                                : 'Gemini Nano ready. Speech input is not supported in this browser; type below.'
+                        );
+                        return;
+                    }
+                    if (availability === 'downloadable' || availability === 'downloading') {
+                        aiApiMode = 'global';
+                        setReadyState(
+                            true,
+                            'Tap to speak',
+                            'Gemini Nano will finish downloading on your first prompt.'
+                        );
+                        return;
+                    }
+                    setupTitle.textContent = 'Gemini Nano is unavailable on this device';
+                    setupCopy.textContent = `LanguageModel.availability() reported "${availability}".`;
+                    setReadyState(false, 'Prompt API unavailable', 'Enable the Chrome flags below to run on-device Gemini Nano.');
+                    return;
                 }
-            };
 
-            recognition.onerror = (event) => {
-                console.error('Speech recognition error:', event.error);
-                statusText.textContent = `Error: ${event.error}`;
-            };
+                if (window.ai && window.ai.languageModel) {
+                    const caps = typeof window.ai.languageModel.capabilities === 'function'
+                        ? await window.ai.languageModel.capabilities()
+                        : { available: 'readily' };
+                    if (caps.available && caps.available !== 'no') {
+                        aiApiMode = 'window.ai';
+                        setReadyState(
+                            true,
+                            SpeechRecognitionCtor ? 'Tap to speak' : 'Ready to chat',
+                            'On-device model ready via window.ai.languageModel.'
+                        );
+                        return;
+                    }
+                }
+            } catch (err) {
+                setupCopy.textContent = err && err.message ? err.message : 'Unable to query Chrome Built-in AI.';
+            }
 
-            return recognition;
+            setReadyState(false, 'Chrome Built-in AI not detected', 'Requires Chrome Desktop with the Prompt API enabled.');
+        }
+
+        async function ensureSession() {
+            if (session) return session;
+            const monitor = (m) => {
+                m.addEventListener('downloadprogress', (e) => {
+                    if (typeof e.loaded === 'number') {
+                        const pct = Math.round(e.loaded * 100);
+                        statusText.textContent = `Downloading model… ${pct}%`;
+                    }
+                });
+            };
+            if (aiApiMode === 'global') {
+                session = await LanguageModel.create({
+                    expectedInputs: [{ type: 'text', languages: ['en'] }],
+                    expectedOutputs: [{ type: 'text', languages: ['en'] }],
+                    monitor
+                });
+            } else if (aiApiMode === 'window.ai') {
+                session = await window.ai.languageModel.create({ monitor });
+            } else {
+                throw new Error('Chrome Prompt API is not available in this browser.');
+            }
+            return session;
         }
 
         function speakResponse(text) {
-            statusText.textContent = 'Responding...';
-            // Cancel any queued speech
+            if (!synth || !text) return;
             synth.cancel();
             const utterance = new SpeechSynthesisUtterance(text);
             utterance.lang = 'en-US';
-            if (bestVoice) {
-                utterance.voice = bestVoice;
-            }
-            utterance.rate = 1.05;    // slightly faster for natural feel
+            if (bestVoice) utterance.voice = bestVoice;
+            utterance.rate = 1.05;
             utterance.pitch = 1.0;
+            utterance.onstart = () => {
+                stopSpeechBtn.hidden = false;
+                statusText.textContent = 'Speaking…';
+            };
             utterance.onend = () => {
-                statusText.textContent = 'Tap to speak';
+                stopSpeechBtn.hidden = true;
+                if (!isBusy) statusText.textContent = SpeechRecognitionCtor ? 'Tap to speak' : 'Ready to chat';
+            };
+            utterance.onerror = () => {
+                stopSpeechBtn.hidden = true;
             };
             synth.speak(utterance);
         }
 
-        voiceCircle.addEventListener('click',() => {
-            if (!recognition) {
-                recognition = initializeSpeechRecognition();
-                if (!recognition) return;
+        async function askModel(text, shouldSpeak) {
+            const promptText = text.trim();
+            if (!promptText || isBusy || !aiApiMode) return;
+            isBusy = true;
+            sendBtn.disabled = true;
+            promptInput.disabled = true;
+            interimLine.textContent = '';
+
+            appendMessage('You', promptText);
+            const replyEl = appendMessage('Chrome AI', '…');
+            statusText.textContent = 'Thinking…';
+
+            try {
+                const activeSession = await ensureSession();
+                const reply = await activeSession.prompt(promptText);
+                replyEl.textContent = reply;
+                if (shouldSpeak) {
+                    speakResponse(reply);
+                } else {
+                    statusText.textContent = SpeechRecognitionCtor ? 'Tap to speak' : 'Ready to chat';
+                }
+            } catch (err) {
+                replyEl.textContent = `Error: ${err && err.message ? err.message : 'Request failed'}`;
+                statusText.textContent = 'Request failed';
+            } finally {
+                isBusy = false;
+                sendBtn.disabled = false;
+                promptInput.disabled = false;
+                promptInput.focus();
             }
+        }
+
+        function initRecognition() {
+            if (!SpeechRecognitionCtor) return null;
+            const rec = new SpeechRecognitionCtor();
+            rec.continuous = false;
+            rec.interimResults = true;
+            rec.lang = 'en-US';
+
+            rec.onstart = () => {
+                isListening = true;
+                document.body.classList.add('listening');
+                voiceCircle.setAttribute('aria-label', 'Stop listening');
+                statusText.textContent = 'Listening…';
+            };
+
+            rec.onend = () => {
+                isListening = false;
+                document.body.classList.remove('listening');
+                voiceCircle.setAttribute('aria-label', 'Start voice input');
+                if (!isBusy) {
+                    statusText.textContent = 'Tap to speak';
+                }
+            };
+
+            rec.onresult = (event) => {
+                const transcript = Array.from(event.results)
+                    .map(r => r[0].transcript)
+                    .join('');
+                interimLine.textContent = transcript;
+                const last = event.results[event.results.length - 1];
+                if (last && last.isFinal) {
+                    askModel(transcript, true);
+                }
+            };
+
+            rec.onerror = (event) => {
+                isListening = false;
+                document.body.classList.remove('listening');
+                statusText.textContent = event.error === 'not-allowed'
+                    ? 'Microphone permission denied'
+                    : `Speech error: ${event.error}`;
+            };
+
+            return rec;
+        }
+
+        voiceCircle.addEventListener('click', () => {
+            if (!aiApiMode || isBusy) return;
+            if (!recognition) recognition = initRecognition();
+            if (!recognition) return;
             if (isListening) {
                 recognition.stop();
             } else {
+                if (synth) synth.cancel();
                 recognition.start();
             }
         });
+
+        promptForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const val = promptInput.value.trim();
+            if (!val) return;
+            promptInput.value = '';
+            askModel(val, false);
+        });
+
+        stopSpeechBtn.addEventListener('click', () => {
+            if (synth) synth.cancel();
+            stopSpeechBtn.hidden = true;
+            statusText.textContent = SpeechRecognitionCtor ? 'Tap to speak' : 'Ready to chat';
+        });
+
+        resetBtn.addEventListener('click', () => {
+            if (synth) synth.cancel();
+            stopSpeechBtn.hidden = true;
+            conversation.innerHTML = '';
+            interimLine.textContent = '';
+            resetBtn.hidden = true;
+            if (session && typeof session.destroy === 'function') {
+                session.destroy();
+            }
+            session = null;
+        });
+
+        detectChromeAI();
     </script>
 </body>
 </html>
-

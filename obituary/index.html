@@ -120,23 +120,31 @@
         .examples {
             display: flex;
             flex-wrap: wrap;
-            gap: 8px;
+            gap: 6px 14px;
+            align-items: center;
         }
 
-        .example-chip {
-            background: rgba(239, 68, 68, 0.1);
-            border: 1px solid rgba(239, 68, 68, 0.2);
-            border-radius: 20px;
-            padding: 6px 14px;
+        .example-link {
+            background: none;
+            border: none;
+            box-shadow: none;
+            padding: 4px 0;
+            border-radius: 0;
             font-size: 0.85rem;
-            color: #fca5a5;
+            font-weight: 500;
+            color: #94a3b8;
             cursor: pointer;
-            transition: all 0.2s ease;
+            transition: color 0.15s ease;
         }
 
-        .example-chip:hover {
-            background: rgba(239, 68, 68, 0.2);
-            border-color: rgba(239, 68, 68, 0.4);
+        .example-link:hover,
+        .example-link:focus-visible {
+            color: #f1f5f9;
+            transform: none;
+            box-shadow: none;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+            outline: none;
         }
 
         .result-card {
@@ -160,18 +168,18 @@
 
         .info-grid {
             display: grid;
-            gap: 20px;
+            gap: 14px;
         }
 
         .info-item {
             background: rgba(255, 255, 255, 0.03);
-            padding: 16px;
+            padding: 16px 18px;
             border-radius: 12px;
-            border-left: 3px solid #ef4444;
+            border: 1px solid rgba(255, 255, 255, 0.08);
         }
 
         .info-label {
-            font-size: 0.85rem;
+            font-size: 0.78rem;
             color: #94a3b8;
             text-transform: uppercase;
             letter-spacing: 0.05em;
@@ -179,62 +187,41 @@
         }
 
         .info-value {
-            font-size: 1.1rem;
+            font-size: 1.05rem;
             color: #f1f5f9;
             line-height: 1.6;
         }
 
         .loader {
             display: none;
-            text-align: center;
-            margin: 20px 0;
-            color: #94a3b8;
+            margin-top: 24px;
         }
 
         .loader.active {
             display: block;
         }
 
-        .lds-ring {
-            display: inline-block;
-            position: relative;
-            width: 40px;
-            height: 40px;
+        .skeleton-card {
+            display: grid;
+            gap: 12px;
         }
 
-        .lds-ring div {
-            box-sizing: border-box;
-            display: block;
-            position: absolute;
-            width: 32px;
-            height: 32px;
-            margin: 4px;
-            border: 4px solid #ef4444;
-            border-radius: 50%;
-            animation: lds-ring 1.2s cubic-bezier(0.5, 0, 0.5, 1) infinite;
-            border-color: #ef4444 transparent transparent transparent;
+        .skeleton-bar {
+            height: 62px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            animation: skel-pulse 1.5s ease-in-out infinite;
         }
 
-        .lds-ring div:nth-child(1) {
-            animation-delay: -0.45s;
+        .skeleton-bar.short {
+            height: 28px;
+            width: 45%;
         }
 
-        .lds-ring div:nth-child(2) {
-            animation-delay: -0.3s;
-        }
-
-        .lds-ring div:nth-child(3) {
-            animation-delay: -0.15s;
-        }
-
-        @keyframes lds-ring {
-            0% {
-                transform: rotate(0deg);
-            }
-
-            100% {
-                transform: rotate(360deg);
-            }
+        @keyframes skel-pulse {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 0.9; }
         }
 
         @media (max-width: 640px) {
@@ -246,7 +233,7 @@
                 flex-direction: column;
             }
 
-            button {
+            #searchBtn {
                 width: 100%;
             }
         }
@@ -257,32 +244,30 @@
     <div class="container">
         <header>
             <h1>How Did They Die?</h1>
-            <p class="subtitle">Explore historical dates and causes of death</p>
         </header>
 
         <div class="search-card">
             <form id="searchForm">
                 <div class="search-wrapper">
-                    <input type="text" id="personName" placeholder="Enter a person's name..." autocomplete="off"
+                    <input type="text" id="personName" placeholder="Search a historical figure..." autocomplete="off"
                         required>
                     <button type="submit" id="searchBtn">Search</button>
                 </div>
-                <div class="examples">
-                    <span class="example-chip" onclick="setName('Albert Einstein')">Albert Einstein</span>
-                    <span class="example-chip" onclick="setName('Marie Curie')">Marie Curie</span>
-                    <span class="example-chip" onclick="setName('Cleopatra')">Cleopatra</span>
-                    <span class="example-chip" onclick="setName('Abraham Lincoln')">Abraham Lincoln</span>
-                    <span class="example-chip" onclick="setName('Elvis Presley')">Elvis Presley</span>
+                <div class="examples" aria-label="Example searches">
+                    <button type="button" class="example-link" onclick="setName('Albert Einstein')">Albert Einstein</button>
+                    <button type="button" class="example-link" onclick="setName('Marie Curie')">Marie Curie</button>
+                    <button type="button" class="example-link" onclick="setName('Cleopatra')">Cleopatra</button>
+                    <button type="button" class="example-link" onclick="setName('Abraham Lincoln')">Abraham Lincoln</button>
+                    <button type="button" class="example-link" onclick="setName('Elvis Presley')">Elvis Presley</button>
                 </div>
             </form>
-            <div id="loader" class="loader">
-                <div class="lds-ring">
-                    <div></div>
-                    <div></div>
-                    <div></div>
-                    <div></div>
+            <div id="loader" class="loader" role="status" aria-label="Searching records">
+                <div class="skeleton-card">
+                    <div class="skeleton-bar short"></div>
+                    <div class="skeleton-bar"></div>
+                    <div class="skeleton-bar"></div>
+                    <div class="skeleton-bar"></div>
                 </div>
-                <p>Searching records...</p>
             </div>
         </div>
 
