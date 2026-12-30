@@ -1,667 +1,825 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Voice Summarizer - Speak & Summarize</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Voice Summarizer · Hemanth HM</title>
+  <meta name="description" content="Offline speech transcription and on-device summary running entirely in your browser.">
+  <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://h3manth.com/ai/voice-summarizer/">
-    <meta name="description" content="Record your voice, get it transcribed, and receive an AI-powered summary">
-    <meta property="og:title" content="Voice Summarizer - Speak & Summarize">
-    <meta property="og:description" content="Record your voice, get transcription and AI summary">
-    <meta property="og:url" content="https://h3manth.com/ai/voice-summarizer/">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Space+Grotesk:wght@400;500;700&display=swap"
-        rel="stylesheet">
-    <style>
-        :root {
-            --bg-primary: #0a0a0f;
-            --bg-secondary: #12121a;
-            --bg-card: rgba(255, 255, 255, 0.03);
-            --accent: #8b5cf6;
-            --accent-light: #a78bfa;
-            --accent-red: #ef4444;
-            --text-primary: #f1f5f9;
-            --text-secondary: #94a3b8;
-            --border: rgba(255, 255, 255, 0.08);
-        }
+  <link rel="icon" type="image/svg+xml" href="/ai/pocket-voice/favicon.svg">
 
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Voice Summarizer · Hemanth HM">
+  <meta property="og:description" content="Offline speech transcription and on-device summary in your browser.">
+  <meta property="og:url" content="https://h3manth.com/ai/voice-summarizer/">
+  <meta property="og:image" content="https://h3manth.com/ai/ai-og.png">
 
-        body {
-            font-family: 'Inter', system-ui, sans-serif;
-            background: var(--bg-primary);
-            color: var(--text-primary);
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-        }
+  <meta name="theme-color" content="#09090b">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap">
 
-        .bg-gradient {
-            position: fixed;
-            inset: 0;
-            z-index: -1;
-            overflow: hidden;
-        }
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-        .bg-gradient::before {
-            content: '';
-            position: absolute;
-            width: 50vw;
-            height: 50vw;
-            border-radius: 50%;
-            filter: blur(120px);
-            opacity: 0.12;
-            background: var(--accent);
-            top: -20%;
-            right: -10%;
-            animation: float 20s ease-in-out infinite;
-        }
+    :root {
+      --bg-0: #09090b;
+      --bg-1: #121215;
+      --bg-2: #18181c;
+      --bg-3: #1e1e24;
+      --text-0: #f4f4f5;
+      --text-1: #d4d4d8;
+      --text-2: #a1a1aa;
+      --text-3: #71717a;
+      --accent: #ffffff;
+      --border: #27272a;
+      --border-hover: #3f3f46;
+      --rec: #ef4444;
+      --r-md: 12px;
+      --font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-display: 'Space Grotesk', -apple-system, sans-serif;
+      --font-mono: 'Space Mono', ui-monospace, Menlo, monospace;
+    }
 
-        @keyframes float {
+    body {
+      font-family: var(--font);
+      background: var(--bg-0);
+      color: var(--text-1);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
 
-            0%,
-            100% {
-                transform: translate(0, 0);
-            }
+    a { color: inherit; text-decoration: none; }
 
-            50% {
-                transform: translate(-5%, 5%);
-            }
-        }
+    .grid-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.035) 0%, transparent 60%),
+        linear-gradient(to right, rgba(255, 255, 255, 0.015) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.015) 1px, transparent 1px);
+      background-size: 100% 100%, 48px 48px, 48px 48px;
+    }
 
-        header {
-            padding: 24px 20px;
-            text-align: center;
-            border-bottom: 1px solid var(--border);
-        }
+    .container {
+      width: 100%;
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 0 1.5rem;
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
 
-        h1 {
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 1.75rem;
-            font-weight: 700;
-            background: linear-gradient(135deg, #fff 0%, var(--accent-light) 100%);
-            -webkit-background-clip: text;
-            background-clip: text;
-            -webkit-text-fill-color: transparent;
-            margin-bottom: 4px;
-        }
+    .hero {
+      padding: 3.5rem 0 1.75rem;
+      text-align: center;
+    }
 
-        .subtitle {
-            color: var(--text-secondary);
-            font-size: 0.9rem;
-        }
+    .hero__eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      letter-spacing: 0.03em;
+      color: var(--text-3);
+      margin-bottom: 1rem;
+    }
 
-        main {
-            flex: 1;
-            max-width: 800px;
-            width: 100%;
-            margin: 0 auto;
-            padding: 24px 20px;
-        }
+    .hero__eyebrow a {
+      color: var(--text-2);
+      transition: color 0.15s;
+    }
 
-        .status-banner {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 16px 20px;
-            margin-bottom: 24px;
-            text-align: center;
-        }
+    .hero__eyebrow a:hover { color: #ffffff; }
 
-        .status-banner.loading {
-            border-color: rgba(139, 92, 246, 0.3);
-        }
+    .hero__title {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 5vw, 2.75rem);
+      font-weight: 700;
+      color: #ffffff;
+      line-height: 1.08;
+      letter-spacing: -0.04em;
+      margin-bottom: 0.5rem;
+    }
 
-        .status-banner.ready {
-            border-color: rgba(16, 185, 129, 0.5);
-            background: rgba(16, 185, 129, 0.1);
-        }
+    .hero__subtitle {
+      font-size: 0.96rem;
+      color: var(--text-2);
+      max-width: 460px;
+      margin: 0 auto;
+    }
 
-        .status-banner.error {
-            border-color: rgba(239, 68, 68, 0.5);
-            background: rgba(239, 68, 68, 0.1);
-        }
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding-bottom: 2.5rem;
+    }
 
-        .record-section {
-            text-align: center;
-            margin-bottom: 32px;
-        }
+    .panel {
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+      overflow: hidden;
+    }
 
-        .record-btn {
-            width: 120px;
-            height: 120px;
-            border-radius: 50%;
-            border: 4px solid var(--accent);
-            background: var(--bg-card);
-            cursor: pointer;
-            transition: all 0.3s ease;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin: 0 auto 16px;
-        }
+    .status-strip {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 44px;
+      padding: 10px 18px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-2);
+    }
 
-        .record-btn:hover {
-            transform: scale(1.05);
-            box-shadow: 0 0 40px rgba(139, 92, 246, 0.3);
-        }
+    .status-strip.ready #status-text {
+      color: var(--text-0);
+    }
 
-        .record-btn.recording {
-            border-color: var(--accent-red);
-            animation: pulse 1.5s infinite;
-        }
+    .status-strip.error #status-text {
+      color: var(--rec);
+    }
 
-        .record-btn svg {
-            width: 48px;
-            height: 48px;
-            fill: var(--accent);
-            transition: fill 0.3s ease;
-        }
+    .status-track {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 2px;
+      background: transparent;
+      overflow: hidden;
+    }
 
-        .record-btn.recording svg {
-            fill: var(--accent-red);
-        }
+    .status-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.25s ease, opacity 0.25s ease;
+    }
 
-        @keyframes pulse {
+    .status-strip.loading .status-bar.indeterminate {
+      width: 35%;
+      animation: shimmer 1.2s ease-in-out infinite;
+    }
 
-            0%,
-            100% {
-                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
-            }
+    .status-strip.ready .status-bar {
+      opacity: 0;
+    }
 
-            50% {
-                box-shadow: 0 0 0 20px rgba(239, 68, 68, 0);
-            }
-        }
+    .status-strip.error .status-bar {
+      width: 100%;
+      background: var(--rec);
+    }
 
-        .record-label {
-            color: var(--text-secondary);
-            font-size: 0.9rem;
-        }
+    @keyframes shimmer {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(300%); }
+    }
 
-        .lang-row {
-            margin-top: 14px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-        }
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 20px 18px;
+      flex-wrap: wrap;
+    }
 
-        .lang-select {
-            background: var(--bg-card);
-            color: var(--text-primary);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 6px 12px;
-            font-size: 0.85rem;
-            font-family: inherit;
-            cursor: pointer;
-        }
+    .rec-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
 
-        .lang-select:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-        }
+    .record-btn {
+      width: 52px;
+      height: 52px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: var(--accent);
+      color: var(--bg-0);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.2s ease, opacity 0.15s ease;
+    }
 
-        .result-section {
-            display: flex;
-            flex-direction: column;
-            gap: 20px;
-        }
+    .record-btn:hover:not(:disabled) {
+      transform: scale(1.04);
+    }
 
-        .result-card {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            padding: 20px;
-        }
+    .record-btn:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px var(--bg-1), 0 0 0 4px #ffffff;
+    }
 
-        .result-card h2 {
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 1rem;
-            font-weight: 600;
-            margin-bottom: 12px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
+    .record-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
 
-        .result-card .content {
-            color: var(--text-secondary);
-            line-height: 1.6;
-            font-size: 0.95rem;
-            min-height: 60px;
-            white-space: pre-wrap;
-        }
+    .record-btn.recording {
+      background: var(--rec);
+      color: #ffffff;
+      animation: pulse 1.6s ease-out infinite;
+    }
 
-        .result-card .content.placeholder {
-            font-style: italic;
-            opacity: 0.6;
-        }
+    .record-btn svg {
+      width: 22px;
+      height: 22px;
+      fill: currentColor;
+    }
 
-        .spinner {
-            display: inline-block;
-            width: 16px;
-            height: 16px;
-            border: 2px solid var(--border);
-            border-top-color: var(--accent);
-            border-radius: 50%;
-            animation: spin 1s linear infinite;
-            margin-right: 8px;
-            vertical-align: middle;
-        }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+      70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
 
-        @keyframes spin {
-            to {
-                transform: rotate(360deg);
-            }
-        }
+    .record-label {
+      font-size: 0.92rem;
+      font-weight: 500;
+      color: var(--text-0);
+    }
 
-        footer {
-            text-align: center;
-            padding: 16px;
-            color: var(--text-secondary);
-            font-size: 0.8rem;
-            border-top: 1px solid var(--border);
-        }
+    .lang-select {
+      background: var(--bg-2);
+      color: var(--text-0);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      font-family: var(--font);
+      cursor: pointer;
+      min-width: 140px;
+      transition: border-color 0.15s ease;
+    }
 
-        footer a {
-            color: var(--accent-light);
-            text-decoration: none;
-        }
+    .lang-select:hover:not(:disabled) {
+      border-color: var(--border-hover);
+    }
 
-        .progress-bar-container {
-            width: 100%;
-            height: 6px;
-            background: var(--border);
-            border-radius: 3px;
-            margin-top: 12px;
-            overflow: hidden;
-        }
+    .lang-select:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px #ffffff;
+    }
 
-        .progress-bar {
-            height: 100%;
-            background: linear-gradient(90deg, var(--accent), var(--accent-light));
-            border-radius: 3px;
-            width: 0%;
-            transition: width 0.3s ease;
-        }
+    .lang-select:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
 
-        @media (max-width: 600px) {
-            .record-btn {
-                width: 100px;
-                height: 100px;
-            }
+    .output-card {
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+      padding: 18px;
+      min-height: 128px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
 
-            .record-btn svg {
-                width: 40px;
-                height: 40px;
-            }
-        }
-    </style>
+    .output-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .output-header h2 {
+      font-family: var(--font-display);
+      font-size: 0.98rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+
+    .copy-btn {
+      background: var(--bg-2);
+      color: var(--text-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+      transition: color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .copy-btn:hover:not(:disabled) {
+      color: #ffffff;
+      border-color: var(--border-hover);
+    }
+
+    .copy-btn:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px #ffffff;
+    }
+
+    .copy-btn:disabled {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .content {
+      color: var(--text-1);
+      line-height: 1.65;
+      font-size: 0.94rem;
+      min-height: 64px;
+      white-space: pre-wrap;
+    }
+
+    .content.placeholder {
+      color: var(--text-3);
+    }
+
+    .skeleton {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-top: 4px;
+    }
+
+    .skeleton span {
+      display: block;
+      height: 12px;
+      border-radius: 6px;
+      background: linear-gradient(90deg, var(--bg-2) 25%, var(--bg-3) 50%, var(--bg-2) 75%);
+      background-size: 200% 100%;
+      animation: skel 1.4s ease-in-out infinite;
+    }
+
+    .skeleton span:nth-child(1) { width: 92%; }
+    .skeleton span:nth-child(2) { width: 78%; }
+    .skeleton span:nth-child(3) { width: 54%; }
+
+    @keyframes skel {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    .footer {
+      border-top: 1px solid var(--border);
+      padding: 1.75rem 0;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-3);
+    }
+
+    .footer a {
+      color: var(--text-2);
+      transition: color 0.15s;
+    }
+
+    .footer a:hover { color: #ffffff; }
+
+    @media (max-width: 520px) {
+      .hero { padding: 2.5rem 0 1.25rem; }
+      .controls { flex-direction: column; align-items: stretch; }
+      .lang-select { width: 100%; }
+    }
+  </style>
 </head>
-
 <body>
-    <div class="bg-gradient"></div>
+  <div class="grid-bg" aria-hidden="true"></div>
 
-    <header>
-        <h1>🎙️ Voice Summarizer</h1>
-        <p class="subtitle">Speak, Transcribe & Summarize with AI</p>
+  <div class="container">
+    <header class="hero">
+      <div class="hero__eyebrow">
+        <a href="https://h3manth.com">h3manth.com</a>
+        <span>/</span>
+        <a href="/ai/">ai</a>
+        <span>/</span>
+        <span>voice-summarizer</span>
+      </div>
+      <h1 class="hero__title">Voice Summarizer</h1>
+      <p class="hero__subtitle">Offline speech transcription and on-device summary.</p>
     </header>
 
     <main>
-        <div class="status-banner loading" id="status-banner">
-            <span id="status-text">Loading AI model...</span>
-            <div class="progress-bar-container">
-                <div class="progress-bar" id="progress-bar"></div>
-            </div>
+      <section class="panel" aria-label="Recorder controls">
+        <div class="status-strip loading" id="status-banner" role="status" aria-live="polite">
+          <span id="status-text">Loading TinyASR WASM and Gemma model...</span>
+          <div class="status-track">
+            <div class="status-bar" id="progress-bar"></div>
+          </div>
         </div>
-
-        <div class="record-section">
-            <button class="record-btn" id="record-btn" disabled>
-                <svg viewBox="0 0 24 24" id="mic-icon">
-                    <path
-                        d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm-1 1.93c-3.94-.49-7-3.85-7-7.93h2c0 3.31 2.69 6 6 6s6-2.69 6-6h2c0 4.08-3.06 7.44-7 7.93V19h4v2H8v-2h4v-3.07z" />
-                </svg>
+        <div class="controls">
+          <div class="rec-group">
+            <button class="record-btn" id="record-btn" type="button" aria-label="Start recording" disabled>
+              <svg viewBox="0 0 24 24" id="mic-icon" aria-hidden="true">
+                <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm-1 1.93c-3.94-.49-7-3.85-7-7.93h2c0 3.31 2.69 6 6 6s6-2.69 6-6h2c0 4.08-3.06 7.44-7 7.93V19h4v2H8v-2h4v-3.07z" />
+              </svg>
             </button>
-            <p class="record-label" id="record-label">Click to start recording</p>
-            <div class="lang-row">
-                <select id="lang-select" class="lang-select" aria-label="Speech language">
-                    <option value="en" selected>English</option>
-                    <option value="hi">Hindi</option>
-                    <option value="kn">Kannada</option>
-                    <option value="ta">Tamil</option>
-                    <option value="te">Telugu</option>
-                    <option value="ml">Malayalam</option>
-                    <option value="mr">Marathi</option>
-                    <option value="bn">Bengali</option>
-                    <option value="gu">Gujarati</option>
-                    <option value="pa">Punjabi</option>
-                    <option value="es">Spanish</option>
-                    <option value="fr">French</option>
-                    <option value="de">German</option>
-                    <option value="ja">Japanese</option>
-                    <option value="zh">Chinese</option>
-                </select>
-            </div>
+            <span class="record-label" id="record-label">Start recording</span>
+          </div>
+          <select id="lang-select" class="lang-select" aria-label="Speech language">
+            <option value="en" selected>English</option>
+            <option value="hi">Hindi</option>
+            <option value="kn">Kannada</option>
+            <option value="ta">Tamil</option>
+            <option value="te">Telugu</option>
+            <option value="ml">Malayalam</option>
+            <option value="mr">Marathi</option>
+            <option value="bn">Bengali</option>
+            <option value="gu">Gujarati</option>
+            <option value="pa">Punjabi</option>
+            <option value="es">Spanish</option>
+            <option value="fr">French</option>
+            <option value="de">German</option>
+            <option value="ja">Japanese</option>
+            <option value="zh">Chinese</option>
+          </select>
         </div>
+      </section>
 
-        <div class="result-section">
-            <div class="result-card">
-                <h2>📝 Transcription</h2>
-                <div class="content placeholder" id="transcription">Your speech will appear here...</div>
-            </div>
-
-            <div class="result-card">
-                <h2>✨ Summary</h2>
-                <div class="content placeholder" id="summary">AI summary will appear here after you stop recording...
-                </div>
-            </div>
+      <section class="output-card" aria-labelledby="transcription-heading">
+        <div class="output-header">
+          <h2 id="transcription-heading">Transcription</h2>
+          <button class="copy-btn" id="copy-transcription" type="button" disabled>Copy</button>
         </div>
+        <div class="content placeholder" id="transcription">Your speech appears here as you record.</div>
+      </section>
+
+      <section class="output-card" aria-labelledby="summary-heading">
+        <div class="output-header">
+          <h2 id="summary-heading">Summary</h2>
+          <button class="copy-btn" id="copy-summary" type="button" disabled>Copy</button>
+        </div>
+        <div class="content placeholder" id="summary">A short summary appears after you stop recording.</div>
+      </section>
     </main>
 
-    <footer>
-        Built by <a href="https://h3manth.com">Hemanth HM</a> · 100% On-Device · Powered by TinyASR WASM &amp; MediaPipe Gemma
+    <footer class="footer">
+      <span>Hemanth HM · TinyASR WASM &amp; MediaPipe Gemma</span>
+      <span><a href="/ai/">All AI experiments</a> · <a href="https://github.com/hemanth/ai">GitHub</a></span>
     </footer>
+  </div>
 
-    <script type="module">
-        import { FilesetResolver, LlmInference } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-genai/+esm';
-        import { createTinyAsrClient, wordsToText } from '../_shared/tinyasr/tinyasr-client.mjs';
+  <script type="module">
+    import { FilesetResolver, LlmInference } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-genai/+esm';
+    import { createTinyAsrClient, wordsToText } from '../_shared/tinyasr/tinyasr-client.mjs';
 
-        const tinyAsr = createTinyAsrClient();
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const tinyAsr = createTinyAsrClient();
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-        let llmInference = null;
-        let recognition = null;
-        let usingFallback = false;
-        let isRecording = false;
-        let committedWords = [];
-        let openWords = [];
-        let tailWords = [];
-        let fullTranscript = '';
+    let llmInference = null;
+    let recognition = null;
+    let usingFallback = false;
+    let isRecording = false;
+    let committedWords = [];
+    let openWords = [];
+    let tailWords = [];
+    let fullTranscript = '';
+    let hasTranscription = false;
+    let hasSummary = false;
 
-        const recordBtn = document.getElementById('record-btn');
-        const recordLabel = document.getElementById('record-label');
-        const langSelect = document.getElementById('lang-select');
-        const micIcon = document.getElementById('mic-icon');
-        const transcriptionEl = document.getElementById('transcription');
-        const summaryEl = document.getElementById('summary');
-        const statusBanner = document.getElementById('status-banner');
-        const statusText = document.getElementById('status-text');
-        const progressBar = document.getElementById('progress-bar');
+    const recordBtn = document.getElementById('record-btn');
+    const recordLabel = document.getElementById('record-label');
+    const langSelect = document.getElementById('lang-select');
+    const micIcon = document.getElementById('mic-icon');
+    const transcriptionEl = document.getElementById('transcription');
+    const summaryEl = document.getElementById('summary');
+    const copyTranscriptionBtn = document.getElementById('copy-transcription');
+    const copySummaryBtn = document.getElementById('copy-summary');
+    const statusBanner = document.getElementById('status-banner');
+    const statusText = document.getElementById('status-text');
+    const progressBar = document.getElementById('progress-bar');
 
-        function setStatus(mode, html, pct = null) {
-            statusBanner.classList.remove('loading', 'ready', 'error');
-            statusBanner.classList.add(mode);
-            statusText.innerHTML = html;
-            if (pct !== null) {
-                progressBar.style.width = `${Math.max(0, Math.min(100, pct))}%`;
-            }
+    function setStatus(mode, text, pct = null) {
+      statusBanner.classList.remove('loading', 'ready', 'error');
+      statusBanner.classList.add(mode);
+      statusText.textContent = text;
+      if (pct === null) {
+        progressBar.classList.toggle('indeterminate', mode === 'loading');
+      } else {
+        progressBar.classList.remove('indeterminate');
+        progressBar.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+      }
+    }
+
+    function setMicIcon(recording) {
+      recordBtn.classList.toggle('recording', recording);
+      recordBtn.setAttribute('aria-label', recording ? 'Stop recording' : 'Start recording');
+      recordLabel.textContent = recording ? 'Stop recording' : 'Start recording';
+      langSelect.disabled = recording;
+      micIcon.innerHTML = recording
+        ? '<rect x="6" y="6" width="12" height="12" rx="2"/>'
+        : '<path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm-1 1.93c-3.94-.49-7-3.85-7-7.93h2c0 3.31 2.69 6 6 6s6-2.69 6-6h2c0 4.08-3.06 7.44-7 7.93V19h4v2H8v-2h4v-3.07z"/>';
+    }
+
+    function setCopyEnabled(btn, enabled) {
+      btn.disabled = !enabled;
+    }
+
+    function wireCopy(btn, getText) {
+      btn.addEventListener('click', async () => {
+        const text = getText().trim();
+        if (!text) return;
+        try {
+          await navigator.clipboard.writeText(text);
+          const prev = btn.textContent;
+          btn.textContent = 'Copied';
+          setTimeout(() => { btn.textContent = prev; }, 1400);
+        } catch (err) {
+          console.warn('Copy failed:', err);
         }
+      });
+    }
 
-        function setMicIcon(recording) {
-            recordBtn.classList.toggle('recording', recording);
-            recordLabel.textContent = recording ? 'Click to stop recording' : 'Click to start recording';
-            langSelect.disabled = recording;
-            micIcon.innerHTML = recording
-                ? '<rect x="6" y="6" width="12" height="12" rx="2"/>'
-                : '<path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm-1 1.93c-3.94-.49-7-3.85-7-7.93h2c0 3.31 2.69 6 6 6s6-2.69 6-6h2c0 4.08-3.06 7.44-7 7.93V19h4v2H8v-2h4v-3.07z"/>';
+    wireCopy(copyTranscriptionBtn, () => (hasTranscription ? transcriptionEl.textContent : ''));
+    wireCopy(copySummaryBtn, () => (hasSummary ? summaryEl.textContent : ''));
+
+    function renderLiveTranscript() {
+      const text = wordsToText([...committedWords, ...openWords, ...tailWords]);
+      transcriptionEl.textContent = text;
+      hasTranscription = Boolean(text);
+      transcriptionEl.classList.toggle('placeholder', !hasTranscription);
+      setCopyEnabled(copyTranscriptionBtn, hasTranscription);
+    }
+
+    async function initializeEngines() {
+      setStatus('loading', 'Loading TinyASR WASM and Gemma model...', 15);
+
+      const llmPromise = (async () => {
+        const genai = await FilesetResolver.forGenAiTasks(
+          'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-genai@latest/wasm'
+        );
+        llmInference = await LlmInference.createFromOptions(genai, {
+          baseOptions: {
+            modelAssetPath: '/ai/llm-inference/gemma3-270m-it-q8-web.task'
+          },
+          maxTokens: 256,
+          topK: 20,
+          temperature: 0.5,
+          randomSeed: Date.now()
+        });
+      })();
+
+      const asrPromise = tinyAsr.init(({ file, progress, cached }) => {
+        if (!cached && progress < 100) {
+          setStatus('loading', `Downloading ${file}: ${progress}%`, 15 + progress * 0.4);
         }
+      });
 
-        function renderLiveTranscript() {
-            const text = wordsToText([...committedWords, ...openWords, ...tailWords]);
-            transcriptionEl.textContent = text;
-            if (text) {
-                transcriptionEl.classList.remove('placeholder');
-            }
+      const [asrRes, llmRes] = await Promise.allSettled([asrPromise, llmPromise]);
+      if (asrRes.status === 'rejected') {
+        console.warn('TinyASR init failed:', asrRes.reason);
+      }
+      if (llmRes.status === 'rejected') {
+        console.warn('Gemma LLM init failed:', llmRes.reason);
+      }
+
+      if (asrRes.status === 'fulfilled' && llmRes.status === 'fulfilled') {
+        setStatus('ready', 'Ready. Pick a language and start recording.', 100);
+        recordBtn.disabled = false;
+      } else if (asrRes.status === 'fulfilled') {
+        setStatus('ready', 'TinyASR ready offline. Summary model unavailable on this device.', 100);
+        recordBtn.disabled = false;
+      } else if (SpeechRecognition && llmRes.status === 'fulfilled') {
+        usingFallback = true;
+        setStatus('ready', 'Ready (Web Speech fallback).', 100);
+        recordBtn.disabled = false;
+      } else {
+        const errMsg = asrRes.reason?.message || llmRes.reason?.message || 'Initialization failed';
+        setStatus('error', `Error: ${errMsg}`, 0);
+      }
+    }
+
+    initializeEngines();
+
+    recordBtn.addEventListener('click', toggleRecording);
+
+    function toggleRecording() {
+      if (isRecording) {
+        stopRecording();
+      } else {
+        startRecording();
+      }
+    }
+
+    function startFallbackSpeech() {
+      recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = langSelect.value === 'en' ? 'en-US' : langSelect.value;
+      recognition.onresult = handleSpeechResult;
+      recognition.onerror = handleSpeechError;
+      recognition.onend = handleSpeechEnd;
+      recognition.start();
+      usingFallback = true;
+      isRecording = true;
+      setMicIcon(true);
+      setStatus('ready', 'Listening (Web Speech fallback)...', 100);
+    }
+
+    async function startRecording() {
+      committedWords = [];
+      openWords = [];
+      tailWords = [];
+      fullTranscript = '';
+      hasTranscription = false;
+      hasSummary = false;
+      transcriptionEl.textContent = '';
+      transcriptionEl.classList.remove('placeholder');
+      summaryEl.textContent = 'Listening...';
+      summaryEl.classList.add('placeholder');
+      setCopyEnabled(copyTranscriptionBtn, false);
+      setCopyEnabled(copySummaryBtn, false);
+      recordBtn.disabled = true;
+
+      try {
+        if (usingFallback && SpeechRecognition) {
+          startFallbackSpeech();
+          return;
         }
-
-        async function initializeEngines() {
-            setStatus('loading', '<span class="spinner"></span>Loading TinyASR WASM and Gemma model...', 15);
-
-            const llmPromise = (async () => {
-                const genai = await FilesetResolver.forGenAiTasks(
-                    'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-genai@latest/wasm'
-                );
-                llmInference = await LlmInference.createFromOptions(genai, {
-                    baseOptions: {
-                        modelAssetPath: '/ai/llm-inference/gemma3-270m-it-q8-web.task'
-                    },
-                    maxTokens: 256,
-                    topK: 20,
-                    temperature: 0.5,
-                    randomSeed: Date.now()
-                });
-            })();
-
-            const asrPromise = tinyAsr.init(({ file, progress, cached }) => {
-                if (!cached && progress < 100) {
-                    setStatus('loading', `<span class="spinner"></span>Downloading ${file}: ${progress}%`, 15 + progress * 0.4);
-                }
-            });
-
-            const [asrRes, llmRes] = await Promise.allSettled([asrPromise, llmPromise]);
-            if (asrRes.status === 'rejected') {
-                console.warn('TinyASR init failed:', asrRes.reason);
+        const lang = langSelect.value || 'en';
+        const resolved = await tinyAsr.startMic({
+          lang,
+          onDownloadProgress: ({ file, progress, cached }) => {
+            if (!cached && progress < 100) {
+              setStatus('loading', `Downloading ${file}: ${progress}%`, progress);
             }
-            if (llmRes.status === 'rejected') {
-                console.warn('Gemma LLM init failed:', llmRes.reason);
-            }
-
-            if (asrRes.status === 'fulfilled' && llmRes.status === 'fulfilled') {
-                setStatus('ready', 'Ready. Pick a language and click the microphone.', 100);
-                recordBtn.disabled = false;
-            } else if (asrRes.status === 'fulfilled') {
-                setStatus('ready', 'TinyASR ready (offline). Summary model unavailable on this device.', 100);
-                recordBtn.disabled = false;
-            } else if (SpeechRecognition && llmRes.status === 'fulfilled') {
-                usingFallback = true;
-                setStatus('ready', 'Ready (Web Speech fallback).', 100);
-                recordBtn.disabled = false;
-            } else {
-                const errMsg = asrRes.reason?.message || llmRes.reason?.message || 'Initialization failed';
-                setStatus('error', `Error: ${errMsg}`, 0);
-            }
+          },
+          onCommit: (words) => {
+            committedWords.push(...words);
+            renderLiveTranscript();
+          },
+          onReplace: (words) => {
+            committedWords = [...words];
+            renderLiveTranscript();
+          },
+          onPartial: (open, tail) => {
+            openWords = open;
+            tailWords = tail;
+            renderLiveTranscript();
+          },
+          onError: (err) => {
+            console.error('TinyASR error:', err);
+            setStatus('error', `TinyASR error: ${err.message}`, 0);
+          },
+        });
+        usingFallback = false;
+        isRecording = true;
+        setMicIcon(true);
+        setStatus('ready', `Listening locally (${resolved.langCode.toUpperCase()})...`, 100);
+      } catch (err) {
+        console.error('Failed to start recording:', err);
+        const isPermDenied = err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError';
+        if (isPermDenied) {
+          setStatus('error', 'Microphone access denied. Allow microphone access and retry.', 0);
+          summaryEl.textContent = 'Microphone access denied.';
+        } else if (SpeechRecognition) {
+          console.warn('Falling back to Web Speech API:', err);
+          try {
+            startFallbackSpeech();
+          } catch (fbErr) {
+            setStatus('error', `Error: ${fbErr.message}`, 0);
+          }
+        } else {
+          setStatus('error', `Error: ${err.message}`, 0);
         }
+      } finally {
+        recordBtn.disabled = false;
+      }
+    }
 
-        initializeEngines();
+    async function stopRecording() {
+      recordBtn.disabled = true;
+      isRecording = false;
+      setMicIcon(false);
 
-        recordBtn.addEventListener('click', toggleRecording);
-
-        function toggleRecording() {
-            if (isRecording) {
-                stopRecording();
-            } else {
-                startRecording();
-            }
+      try {
+        if (usingFallback && recognition) {
+          recognition.stop();
+        } else {
+          await tinyAsr.stopMic();
+          fullTranscript = wordsToText(committedWords);
+          if (!fullTranscript) {
+            fullTranscript = transcriptionEl.textContent.trim();
+          }
         }
+      } catch (err) {
+        console.error('Stop error:', err);
+      } finally {
+        recordBtn.disabled = false;
+      }
 
-        function startFallbackSpeech() {
-            recognition = new SpeechRecognition();
-            recognition.continuous = true;
-            recognition.interimResults = true;
-            recognition.lang = langSelect.value === 'en' ? 'en-US' : langSelect.value;
-            recognition.onresult = handleSpeechResult;
-            recognition.onerror = handleSpeechError;
-            recognition.onend = handleSpeechEnd;
-            recognition.start();
-            usingFallback = true;
-            isRecording = true;
-            setMicIcon(true);
-            setStatus('ready', 'Listening (Web Speech fallback)...', 100);
+      if (fullTranscript.trim()) {
+        transcriptionEl.textContent = fullTranscript.trim();
+        hasTranscription = true;
+        transcriptionEl.classList.remove('placeholder');
+        setCopyEnabled(copyTranscriptionBtn, true);
+        if (llmInference) {
+          generateSummary(fullTranscript.trim());
+        } else {
+          summaryEl.textContent = 'Summary model unavailable on this device.';
+          summaryEl.classList.add('placeholder');
+          setStatus('ready', 'Done.', 100);
         }
+      } else {
+        transcriptionEl.textContent = 'No speech detected.';
+        transcriptionEl.classList.add('placeholder');
+        summaryEl.textContent = 'A short summary appears after you stop recording.';
+        summaryEl.classList.add('placeholder');
+        setStatus('ready', 'Ready. Pick a language and start recording.', 100);
+      }
+    }
 
-        async function startRecording() {
-            committedWords = [];
-            openWords = [];
-            tailWords = [];
-            fullTranscript = '';
-            transcriptionEl.textContent = '';
-            transcriptionEl.classList.remove('placeholder');
-            summaryEl.textContent = 'Listening...';
-            summaryEl.classList.add('placeholder');
-            recordBtn.disabled = true;
+    function handleSpeechResult(event) {
+      let interimTranscript = '';
+      let finalTranscript = '';
 
-            try {
-                if (usingFallback && SpeechRecognition) {
-                    startFallbackSpeech();
-                    return;
-                }
-                const lang = langSelect.value || 'en';
-                const resolved = await tinyAsr.startMic({
-                    lang,
-                    onDownloadProgress: ({ file, progress, cached }) => {
-                        if (!cached && progress < 100) {
-                            setStatus('loading', `<span class="spinner"></span>Downloading ${file}: ${progress}%`, progress);
-                        }
-                    },
-                    onCommit: (words) => {
-                        committedWords.push(...words);
-                        renderLiveTranscript();
-                    },
-                    onReplace: (words) => {
-                        committedWords = [...words];
-                        renderLiveTranscript();
-                    },
-                    onPartial: (open, tail) => {
-                        openWords = open;
-                        tailWords = tail;
-                        renderLiveTranscript();
-                    },
-                    onError: (err) => {
-                        console.error('TinyASR error:', err);
-                        setStatus('error', `TinyASR error: ${err.message}`, 0);
-                    },
-                });
-                usingFallback = false;
-                isRecording = true;
-                setMicIcon(true);
-                setStatus('ready', `Listening locally (${resolved.langCode.toUpperCase()})...`, 100);
-            } catch (err) {
-                console.error('Failed to start recording:', err);
-                const isPermDenied = err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError';
-                if (isPermDenied) {
-                    setStatus('error', 'Microphone access denied. Please allow microphone access.', 0);
-                    summaryEl.textContent = 'Microphone access denied. Please allow microphone access.';
-                } else if (SpeechRecognition) {
-                    console.warn('Falling back to Web Speech API:', err);
-                    try {
-                        startFallbackSpeech();
-                    } catch (fbErr) {
-                        setStatus('error', `Error: ${fbErr.message}`, 0);
-                    }
-                } else {
-                    setStatus('error', `Error: ${err.message}`, 0);
-                }
-            } finally {
-                recordBtn.disabled = false;
-            }
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          finalTranscript += transcript + ' ';
+        } else {
+          interimTranscript += transcript;
         }
+      }
 
-        async function stopRecording() {
-            recordBtn.disabled = true;
-            isRecording = false;
-            setMicIcon(false);
+      if (finalTranscript) {
+        fullTranscript += finalTranscript;
+      }
 
-            try {
-                if (usingFallback && recognition) {
-                    recognition.stop();
-                } else {
-                    await tinyAsr.stopMic();
-                    fullTranscript = wordsToText(committedWords);
-                    if (!fullTranscript) {
-                        fullTranscript = transcriptionEl.textContent.trim();
-                    }
-                }
-            } catch (err) {
-                console.error('Stop error:', err);
-            } finally {
-                recordBtn.disabled = false;
-            }
+      const combined = fullTranscript + interimTranscript;
+      transcriptionEl.textContent = combined;
+      hasTranscription = Boolean(combined.trim());
+      transcriptionEl.classList.toggle('placeholder', !hasTranscription);
+      setCopyEnabled(copyTranscriptionBtn, hasTranscription);
+    }
 
-            if (fullTranscript.trim()) {
-                transcriptionEl.textContent = fullTranscript.trim();
-                transcriptionEl.classList.remove('placeholder');
-                if (llmInference) {
-                    generateSummary(fullTranscript.trim());
-                } else {
-                    summaryEl.textContent = 'Transcription complete (summary model unavailable on this device).';
-                    summaryEl.classList.add('placeholder');
-                    setStatus('ready', 'Done.', 100);
-                }
-            } else {
-                summaryEl.textContent = 'No speech detected. Try again.';
-                summaryEl.classList.add('placeholder');
-                setStatus('ready', 'Ready. Pick a language and click the microphone.', 100);
-            }
-        }
+    function handleSpeechError(event) {
+      console.error('Speech recognition error:', event.error);
+      if (event.error === 'not-allowed') {
+        setStatus('error', 'Microphone access denied. Allow microphone access and retry.', 0);
+        summaryEl.textContent = 'Microphone access denied.';
+      }
+    }
 
-        function handleSpeechResult(event) {
-            let interimTranscript = '';
-            let finalTranscript = '';
+    function handleSpeechEnd() {
+      if (isRecording) {
+        recognition.start();
+      }
+    }
 
-            for (let i = event.resultIndex; i < event.results.length; i++) {
-                const transcript = event.results[i][0].transcript;
-                if (event.results[i].isFinal) {
-                    finalTranscript += transcript + ' ';
-                } else {
-                    interimTranscript += transcript;
-                }
-            }
+    async function generateSummary(text) {
+      hasSummary = false;
+      setCopyEnabled(copySummaryBtn, false);
+      summaryEl.classList.remove('placeholder');
+      summaryEl.innerHTML = '<div class="skeleton" aria-label="Generating summary"><span></span><span></span><span></span></div>';
+      setStatus('loading', 'Generating summary...', null);
 
-            if (finalTranscript) {
-                fullTranscript += finalTranscript;
-            }
-
-            transcriptionEl.textContent = fullTranscript + interimTranscript;
-        }
-
-        function handleSpeechError(event) {
-            console.error('Speech recognition error:', event.error);
-            if (event.error === 'not-allowed') {
-                summaryEl.textContent = 'Microphone access denied. Please allow microphone access.';
-            }
-        }
-
-        function handleSpeechEnd() {
-            if (isRecording) {
-                // Restart recognition if it ended unexpectedly
-                recognition.start();
-            }
-        }
-
-        async function generateSummary(text) {
-            summaryEl.innerHTML = '<span class="spinner"></span>Generating summary...';
-            summaryEl.classList.remove('placeholder');
-
-            const prompt = `<start_of_turn>user
+      const prompt = `<start_of_turn>user
 Summarize the following text in 2-3 concise sentences:
 
 ${text}<end_of_turn>
 <start_of_turn>model
 `;
 
-            try {
-                let summary = '';
-                await llmInference.generateResponse(prompt, (partialResult, done) => {
-                    const cleaned = partialResult.replace(/<end_of_turn>/g, '').replace(/<start_of_turn>/g, '');
-                    summary += cleaned;
-                    summaryEl.textContent = summary;
-                });
-            } catch (error) {
-                console.error('Error generating summary:', error);
-                summaryEl.textContent = 'Error generating summary. Please try again.';
-                summaryEl.classList.add('placeholder');
-            }
-        }
-    </script>
+      try {
+        let summary = '';
+        await llmInference.generateResponse(prompt, (partialResult) => {
+          const cleaned = partialResult.replace(/<end_of_turn>/g, '').replace(/<start_of_turn>/g, '');
+          summary += cleaned;
+          summaryEl.textContent = summary;
+        });
+        hasSummary = Boolean(summary.trim());
+        setCopyEnabled(copySummaryBtn, hasSummary);
+        setStatus('ready', 'Done.', 100);
+      } catch (error) {
+        console.error('Error generating summary:', error);
+        summaryEl.textContent = 'Error generating summary. Please try again.';
+        summaryEl.classList.add('placeholder');
+        setStatus('error', 'Summary failed. Try again.', 0);
+      }
+    }
+  </script>
 </body>
-
 </html>
