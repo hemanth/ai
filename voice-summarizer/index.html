@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Voice Summarizer - Speak & Summarize</title>
+  <link rel="canonical" href="https://h3manth.com/ai/voice-summarizer/">
     <meta name="description" content="Record your voice, get it transcribed, and receive an AI-powered summary">
     <meta property="og:title" content="Voice Summarizer - Speak & Summarize">
     <meta property="og:description" content="Record your voice, get transcription and AI summary">
@@ -185,6 +186,30 @@
             font-size: 0.9rem;
         }
 
+        .lang-row {
+            margin-top: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .lang-select {
+            background: var(--bg-card);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 0.85rem;
+            font-family: inherit;
+            cursor: pointer;
+        }
+
+        .lang-select:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
         .result-section {
             display: flex;
             flex-direction: column;
@@ -307,6 +332,25 @@
                 </svg>
             </button>
             <p class="record-label" id="record-label">Click to start recording</p>
+            <div class="lang-row">
+                <select id="lang-select" class="lang-select" aria-label="Speech language">
+                    <option value="en" selected>English</option>
+                    <option value="hi">Hindi</option>
+                    <option value="kn">Kannada</option>
+                    <option value="ta">Tamil</option>
+                    <option value="te">Telugu</option>
+                    <option value="ml">Malayalam</option>
+                    <option value="mr">Marathi</option>
+                    <option value="bn">Bengali</option>
+                    <option value="gu">Gujarati</option>
+                    <option value="pa">Punjabi</option>
+                    <option value="es">Spanish</option>
+                    <option value="fr">French</option>
+                    <option value="de">German</option>
+                    <option value="ja">Japanese</option>
+                    <option value="zh">Chinese</option>
+                </select>
+            </div>
         </div>
 
         <div class="result-section">
@@ -324,19 +368,28 @@
     </main>
 
     <footer>
-        Built with ❤️ by <a href="https://h3manth.com">Hemanth HM</a> | Powered by Web Speech API & MediaPipe
+        Built by <a href="https://h3manth.com">Hemanth HM</a> · 100% On-Device · Powered by TinyASR WASM &amp; MediaPipe Gemma
     </footer>
 
     <script type="module">
         import { FilesetResolver, LlmInference } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-genai/+esm';
+        import { createTinyAsrClient, wordsToText } from '../_shared/tinyasr/tinyasr-client.mjs';
+
+        const tinyAsr = createTinyAsrClient();
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
         let llmInference = null;
         let recognition = null;
+        let usingFallback = false;
         let isRecording = false;
+        let committedWords = [];
+        let openWords = [];
+        let tailWords = [];
         let fullTranscript = '';
 
         const recordBtn = document.getElementById('record-btn');
         const recordLabel = document.getElementById('record-label');
+        const langSelect = document.getElementById('lang-select');
         const micIcon = document.getElementById('mic-icon');
         const transcriptionEl = document.getElementById('transcription');
         const summaryEl = document.getElementById('summary');
@@ -344,28 +397,39 @@
         const statusText = document.getElementById('status-text');
         const progressBar = document.getElementById('progress-bar');
 
-        // Check for Web Speech API support
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SpeechRecognition) {
-            statusBanner.classList.remove('loading');
-            statusBanner.classList.add('error');
-            statusText.textContent = '❌ Web Speech API not supported. Use Chrome or Edge.';
-        } else {
-            initializeLLM();
+        function setStatus(mode, html, pct = null) {
+            statusBanner.classList.remove('loading', 'ready', 'error');
+            statusBanner.classList.add(mode);
+            statusText.innerHTML = html;
+            if (pct !== null) {
+                progressBar.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+            }
         }
 
-        async function initializeLLM() {
-            try {
-                statusText.innerHTML = '<span class="spinner"></span>Loading WebGPU resources...';
-                progressBar.style.width = '20%';
+        function setMicIcon(recording) {
+            recordBtn.classList.toggle('recording', recording);
+            recordLabel.textContent = recording ? 'Click to stop recording' : 'Click to start recording';
+            langSelect.disabled = recording;
+            micIcon.innerHTML = recording
+                ? '<rect x="6" y="6" width="12" height="12" rx="2"/>'
+                : '<path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm-1 1.93c-3.94-.49-7-3.85-7-7.93h2c0 3.31 2.69 6 6 6s6-2.69 6-6h2c0 4.08-3.06 7.44-7 7.93V19h4v2H8v-2h4v-3.07z"/>';
+        }
 
+        function renderLiveTranscript() {
+            const text = wordsToText([...committedWords, ...openWords, ...tailWords]);
+            transcriptionEl.textContent = text;
+            if (text) {
+                transcriptionEl.classList.remove('placeholder');
+            }
+        }
+
+        async function initializeEngines() {
+            setStatus('loading', '<span class="spinner"></span>Loading TinyASR WASM and Gemma model...', 15);
+
+            const llmPromise = (async () => {
                 const genai = await FilesetResolver.forGenAiTasks(
-                    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-genai@latest/wasm"
+                    'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-genai@latest/wasm'
                 );
-
-                statusText.innerHTML = '<span class="spinner"></span>Loading Gemma model...';
-                progressBar.style.width = '50%';
-
                 llmInference = await LlmInference.createFromOptions(genai, {
                     baseOptions: {
                         modelAssetPath: '/ai/llm-inference/gemma3-270m-it-q8-web.task'
@@ -375,30 +439,39 @@
                     temperature: 0.5,
                     randomSeed: Date.now()
                 });
+            })();
 
-                // Initialize speech recognition
-                recognition = new SpeechRecognition();
-                recognition.continuous = true;
-                recognition.interimResults = true;
-                recognition.lang = 'en-US';
+            const asrPromise = tinyAsr.init(({ file, progress, cached }) => {
+                if (!cached && progress < 100) {
+                    setStatus('loading', `<span class="spinner"></span>Downloading ${file}: ${progress}%`, 15 + progress * 0.4);
+                }
+            });
 
-                recognition.onresult = handleSpeechResult;
-                recognition.onerror = handleSpeechError;
-                recognition.onend = handleSpeechEnd;
+            const [asrRes, llmRes] = await Promise.allSettled([asrPromise, llmPromise]);
+            if (asrRes.status === 'rejected') {
+                console.warn('TinyASR init failed:', asrRes.reason);
+            }
+            if (llmRes.status === 'rejected') {
+                console.warn('Gemma LLM init failed:', llmRes.reason);
+            }
 
-                progressBar.style.width = '100%';
-                statusBanner.classList.remove('loading');
-                statusBanner.classList.add('ready');
-                statusText.textContent = '✅ Ready! Click the microphone to start recording.';
+            if (asrRes.status === 'fulfilled' && llmRes.status === 'fulfilled') {
+                setStatus('ready', 'Ready. Pick a language and click the microphone.', 100);
                 recordBtn.disabled = false;
-
-            } catch (error) {
-                console.error('Error initializing:', error);
-                statusBanner.classList.remove('loading');
-                statusBanner.classList.add('error');
-                statusText.textContent = `❌ Error: ${error.message}`;
+            } else if (asrRes.status === 'fulfilled') {
+                setStatus('ready', 'TinyASR ready (offline). Summary model unavailable on this device.', 100);
+                recordBtn.disabled = false;
+            } else if (SpeechRecognition && llmRes.status === 'fulfilled') {
+                usingFallback = true;
+                setStatus('ready', 'Ready (Web Speech fallback).', 100);
+                recordBtn.disabled = false;
+            } else {
+                const errMsg = asrRes.reason?.message || llmRes.reason?.message || 'Initialization failed';
+                setStatus('error', `Error: ${errMsg}`, 0);
             }
         }
+
+        initializeEngines();
 
         recordBtn.addEventListener('click', toggleRecording);
 
@@ -410,36 +483,123 @@
             }
         }
 
-        function startRecording() {
+        function startFallbackSpeech() {
+            recognition = new SpeechRecognition();
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            recognition.lang = langSelect.value === 'en' ? 'en-US' : langSelect.value;
+            recognition.onresult = handleSpeechResult;
+            recognition.onerror = handleSpeechError;
+            recognition.onend = handleSpeechEnd;
+            recognition.start();
+            usingFallback = true;
+            isRecording = true;
+            setMicIcon(true);
+            setStatus('ready', 'Listening (Web Speech fallback)...', 100);
+        }
+
+        async function startRecording() {
+            committedWords = [];
+            openWords = [];
+            tailWords = [];
             fullTranscript = '';
             transcriptionEl.textContent = '';
             transcriptionEl.classList.remove('placeholder');
             summaryEl.textContent = 'Listening...';
             summaryEl.classList.add('placeholder');
+            recordBtn.disabled = true;
 
-            recognition.start();
-            isRecording = true;
-            recordBtn.classList.add('recording');
-            recordLabel.textContent = 'Click to stop recording';
-
-            // Change icon to stop
-            micIcon.innerHTML = '<rect x="6" y="6" width="12" height="12" rx="2"/>';
+            try {
+                if (usingFallback && SpeechRecognition) {
+                    startFallbackSpeech();
+                    return;
+                }
+                const lang = langSelect.value || 'en';
+                const resolved = await tinyAsr.startMic({
+                    lang,
+                    onDownloadProgress: ({ file, progress, cached }) => {
+                        if (!cached && progress < 100) {
+                            setStatus('loading', `<span class="spinner"></span>Downloading ${file}: ${progress}%`, progress);
+                        }
+                    },
+                    onCommit: (words) => {
+                        committedWords.push(...words);
+                        renderLiveTranscript();
+                    },
+                    onReplace: (words) => {
+                        committedWords = [...words];
+                        renderLiveTranscript();
+                    },
+                    onPartial: (open, tail) => {
+                        openWords = open;
+                        tailWords = tail;
+                        renderLiveTranscript();
+                    },
+                    onError: (err) => {
+                        console.error('TinyASR error:', err);
+                        setStatus('error', `TinyASR error: ${err.message}`, 0);
+                    },
+                });
+                usingFallback = false;
+                isRecording = true;
+                setMicIcon(true);
+                setStatus('ready', `Listening locally (${resolved.langCode.toUpperCase()})...`, 100);
+            } catch (err) {
+                console.error('Failed to start recording:', err);
+                const isPermDenied = err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError';
+                if (isPermDenied) {
+                    setStatus('error', 'Microphone access denied. Please allow microphone access.', 0);
+                    summaryEl.textContent = 'Microphone access denied. Please allow microphone access.';
+                } else if (SpeechRecognition) {
+                    console.warn('Falling back to Web Speech API:', err);
+                    try {
+                        startFallbackSpeech();
+                    } catch (fbErr) {
+                        setStatus('error', `Error: ${fbErr.message}`, 0);
+                    }
+                } else {
+                    setStatus('error', `Error: ${err.message}`, 0);
+                }
+            } finally {
+                recordBtn.disabled = false;
+            }
         }
 
-        function stopRecording() {
-            recognition.stop();
+        async function stopRecording() {
+            recordBtn.disabled = true;
             isRecording = false;
-            recordBtn.classList.remove('recording');
-            recordLabel.textContent = 'Click to start recording';
+            setMicIcon(false);
 
-            // Change icon back to mic
-            micIcon.innerHTML = '<path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm-1 1.93c-3.94-.49-7-3.85-7-7.93h2c0 3.31 2.69 6 6 6s6-2.69 6-6h2c0 4.08-3.06 7.44-7 7.93V19h4v2H8v-2h4v-3.07z"/>';
+            try {
+                if (usingFallback && recognition) {
+                    recognition.stop();
+                } else {
+                    await tinyAsr.stopMic();
+                    fullTranscript = wordsToText(committedWords);
+                    if (!fullTranscript) {
+                        fullTranscript = transcriptionEl.textContent.trim();
+                    }
+                }
+            } catch (err) {
+                console.error('Stop error:', err);
+            } finally {
+                recordBtn.disabled = false;
+            }
 
             if (fullTranscript.trim()) {
-                generateSummary(fullTranscript);
+                transcriptionEl.textContent = fullTranscript.trim();
+                transcriptionEl.classList.remove('placeholder');
+                if (llmInference) {
+                    generateSummary(fullTranscript.trim());
+                } else {
+                    summaryEl.textContent = 'Transcription complete (summary model unavailable on this device).';
+                    summaryEl.classList.add('placeholder');
+                    setStatus('ready', 'Done.', 100);
+                }
             } else {
                 summaryEl.textContent = 'No speech detected. Try again.';
                 summaryEl.classList.add('placeholder');
+                setStatus('ready', 'Ready. Pick a language and click the microphone.', 100);
             }
         }
 
