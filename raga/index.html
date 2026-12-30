@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rāga Studio · Lyria 4 Indian Classical Generator</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23C84B24'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23F6F4EF' stroke-width='2.5'/%3E%3C/svg%3E">
+<meta name="description" content="Indian classical Rāga generator powered by Gemini Lyria 4 with 100 Hindustani & Carnatic Rāgas, Just-Intonation Web Audio Tanpura, and stateful multi-turn co-production.">
+<link rel="canonical" href="https://h3manth.com/ai/raga/">
+
+<!-- Open Graph & Twitter -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://h3manth.com/ai/raga/">
+<meta property="og:title" content="Rāga Studio · 100 Indian Classical Rāgas + Lyria 4">
+<meta property="og:description" content="Zero-cost Just-Intonation Web Audio Tanpura & Swara synthesizer for 100 Hindustani & Carnatic Rāgas, paired with Gemini Lyria 4 48 kHz stereo generation.">
+<meta property="og:image" content="https://h3manth.com/ai/raga/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Rāga Studio · 100 Indian Classical Rāgas + Lyria 4">
+<meta name="twitter:description" content="100 Hindustani & Carnatic Rāgas, Just-Intonation Web Audio Tanpura, Plomp-Levelt consonance, and Gemini Lyria 4 generation.">
+<meta name="twitter:image" content="https://h3manth.com/ai/raga/og-image.png">
+
+<!-- Agent-Ready Discovery (RFC 9727 / SEP-1649 / A2A / llms.txt) -->
+<link rel="api-catalog" href="/.well-known/api-catalog" type="application/linkset+json">
+<link rel="service-desc" href="/.well-known/agent-skills/index.json" type="application/json">
+<link rel="describedby" href="/.well-known/mcp/server-card.json" type="application/json">
+<link rel="describedby" href="/.well-known/agent-card.json" type="application/json">
+<link rel="describedby" href="./llms.txt" type="text/plain">
+<link rel="alternate" href="./ragas.json" type="application/json" title="100 Classical Rāgas JSON Dataset">
+<meta name="ai.purpose" content="Interactive Indian classical Rāga studio with 100 Hindustani and Carnatic ragas, Just-Intonation Web Audio synthesis, Plomp-Levelt sensory dissonance, procedural random raga generation, and Gemini Lyria 4 48 kHz stereo music generation.">
+<meta name="ai.capabilities" content="just-intonation, web-audio, raga-synthesis, tanpura-drone, plomp-levelt, lyria-4, webmcp, json-catalog">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Rāga Studio",
+  "url": "https://h3manth.com/ai/raga/",
+  "description": "Zero-cost Just-Intonation Web Audio Tanpura & Swara synthesizer for 100 Hindustani & Carnatic Rāgas paired with Gemini Lyria 4 48 kHz stereo generation.",
+  "applicationCategory": "MusicApplication",
+  "operatingSystem": "Any",
+  "image": "https://h3manth.com/ai/raga/og-image.png",
+  "author": { "@type": "Person", "name": "Hemanth HM", "url": "https://h3manth.com" },
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "featureList": [
+    "100 Hindustani and Carnatic Rāgas with Ārohaṇa, Avarohaṇa, Vādī, Samvādī, and Pakad",
+    "Zero-dependency Just-Intonation Web Audio Tanpura and Swara synthesizer",
+    "Live 5-Limit JI vs 12-TET A/B toggle and Plomp-Levelt sensory dissonance",
+    "Procedural musicologically valid Random Rāga generator",
+    "Gemini Lyria 4 48 kHz stereo generation and stateful multi-turn editing"
+  ]
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>
+(function(){try{var t=localStorage.getItem('theme');var d=t?t==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;if(d)document.documentElement.classList.add('dark');}catch(e){}})();
+</script>
+<style>
+:root {
+  --bg: #F6F4EF;
+  --surface: #FFFFFF;
+  --well: #EFECE5;
+  --ink: #141413;
+  --muted: #57534E;
+  --line: #E2DDD3;
+  --accent: #C84B24;
+  --accent-soft: rgba(200, 75, 36, 0.1);
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --serif: 'Crimson Pro', Georgia, serif;
+  --sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+html.dark {
+  --bg: #0F0F0E;
+  --surface: #181817;
+  --well: #111110;
+  --ink: #F4F2EC;
+  --muted: #A8A29E;
+  --line: #2C2A26;
+  --accent: #E56B3E;
+  --accent-soft: rgba(229, 107, 62, 0.14);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: var(--sans); line-height: 1.5; -webkit-font-smoothing: antialiased;
+  transition: background-color .2s, color .2s; overflow-x: hidden;
+}
+[hidden] { display: none !important; }
+.shell { max-width: 1180px; margin: 0 auto; padding: 24px 20px 64px; }
+header {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 14px; padding-bottom: 18px; border-bottom: 1px solid var(--line); margin-bottom: 24px;
+}
+.brand { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.kicker { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
+h1 { font-family: var(--serif); font-size: clamp(24px, 3.5vw, 32px); font-weight: 600; margin: 0; line-height: 1.08; letter-spacing: -0.02em; }
+.view-switch { display: inline-flex; background: var(--well); border: 1px solid var(--line); border-radius: 8px; padding: 3px; gap: 3px; }
+.view-pill {
+  border: none; background: transparent; color: var(--muted); font-family: var(--mono); font-size: 11.5px;
+  padding: 5px 12px; border-radius: 6px; cursor: pointer; transition: background-color .15s, color .15s;
+}
+.view-pill.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+.header-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.key-box {
+  display: inline-flex; align-items: center; gap: 10px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; max-width: 100%;
+}
+.key-box input {
+  border: none; border-left: 1px solid var(--line); padding-left: 10px;
+  background: transparent; color: var(--ink); font-family: var(--mono); font-size: 11.5px; width: 150px; outline: none;
+}
+.badge { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+.btn {
+  appearance: none; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  font-family: var(--mono); font-size: 12px; padding: 8px 14px; border-radius: 7px;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+  transition: border-color .15s, background-color .15s, color .15s;
+}
+.btn:hover:not(:disabled) { border-color: var(--ink); }
+.btn.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 500; }
+.btn.primary:hover:not(:disabled) { filter: brightness(1.06); }
+.btn:disabled { opacity: .48; cursor: not-allowed; }
+.btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+.drone-vol {
+  display: inline-flex; align-items: center; gap: 6px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: 7px; background: var(--surface);
+  font-family: var(--mono); font-size: 11px; color: var(--muted); height: 34px;
+}
+.drone-vol input[type="range"] { width: 64px; accent-color: var(--accent); cursor: pointer; margin: 0; }
+html.dark .icon-moon { display: none; }
+html:not(.dark) .icon-sun { display: none; }
+
+/* Landing Overview */
+.hero-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  padding: clamp(24px, 4.5vw, 48px); margin-bottom: 22px;
+}
+.hero-title {
+  font-family: var(--serif); font-size: clamp(32px, 5.2vw, 54px); font-weight: 600;
+  line-height: 1.08; letter-spacing: -0.025em; margin: 10px 0 14px; max-width: 22ch; text-wrap: balance;
+}
+.hero-sub { font-size: 16px; color: var(--muted); max-width: 64ch; margin: 0 0 24px; line-height: 1.6; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.pillars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 24px; }
+.pillar { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+.pillar-num { font-family: var(--mono); font-size: 11px; color: var(--accent); margin-bottom: 8px; }
+.pillar h3 { font-family: var(--serif); font-size: 21px; font-weight: 600; margin: 0 0 6px; }
+.pillar p { font-size: 13.5px; color: var(--muted); margin: 0; }
+.feat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.feat-card {
+  text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  padding: 16px; cursor: pointer; color: var(--ink); transition: border-color .15s, background-color .15s;
+}
+.feat-card:hover { border-color: var(--accent); background: var(--accent-soft); }
+.feat-scale { font-family: var(--mono); font-size: 11.5px; color: var(--accent); margin-top: 8px; }
+
+/* Studio */
+.layout { display: grid; grid-template-columns: 290px 1fr; gap: 20px; align-items: start; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.label { font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.tabs { display: flex; gap: 5px; flex-wrap: wrap; }
+.tab {
+  border: 1px solid var(--line); background: transparent; color: var(--muted);
+  font-family: var(--mono); font-size: 11px; padding: 4px 8px; border-radius: 5px; cursor: pointer;
+}
+.tab.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.search-input {
+  width: 100%; border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+  border-radius: 7px; padding: 7px 10px; font-family: var(--mono); font-size: 11.5px;
+  outline: none; margin-bottom: 10px;
+}
+.search-input:focus { border-color: var(--accent); }
+.raga-list { display: grid; gap: 6px; max-height: 620px; overflow-y: auto; }
+.raga-card {
+  text-align: left; width: 100%; border: 1px solid var(--line); background: var(--bg);
+  color: var(--ink); border-radius: 8px; padding: 10px 12px; cursor: pointer;
+  transition: border-color .15s, background-color .15s; max-width: 100%;
+}
+.raga-card:hover { border-color: var(--muted); }
+.raga-card.active { border-color: var(--accent); background: var(--accent-soft); }
+.raga-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.raga-name { font-family: var(--serif); font-size: 18px; font-weight: 600; }
+.raga-dev { font-size: 13px; color: var(--muted); }
+.raga-sub { font-family: var(--mono); font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+.raga-gen-badge {
+  display: inline-block; font-family: var(--mono); font-size: 9.5px; letter-spacing: .04em;
+  color: var(--accent); border: 1px solid var(--accent); border-radius: 4px;
+  padding: 0 5px; margin-left: 6px; vertical-align: middle; text-transform: uppercase;
+}
+.btn-random-full { width: 100%; justify-content: center; margin-bottom: 10px; }
+
+.main-col { display: grid; gap: 18px; min-width: 0; }
+.raga-hero-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.raga-hero-head h2 { font-family: var(--serif); font-size: clamp(24px, 3.5vw, 32px); margin: 0; font-weight: 600; }
+.meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.meta-cell { background: var(--well); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; max-width: 100%; overflow-wrap: anywhere; }
+.meta-val { font-size: 13px; font-weight: 500; margin-top: 3px; }
+.meta-val.mono { font-family: var(--mono); font-size: 12px; }
+
+.ribbon-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
+.ribbon-lbl { font-family: var(--mono); font-size: 11px; color: var(--muted); width: 88px; flex-shrink: 0; }
+.swara-pill {
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+  font-family: var(--mono); font-size: 12.5px; font-weight: 500; min-width: 36px; height: 32px;
+  padding: 0 8px; border-radius: 6px; cursor: pointer; transition: transform .1s, background-color .15s, border-color .15s;
+}
+.swara-pill:hover { border-color: var(--accent); }
+.swara-pill.playing { background: var(--accent); color: #fff; border-color: var(--accent); transform: translateY(-1px); }
+
+.controls-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field select, .field input, textarea {
+  width: 100%; border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+  border-radius: 7px; padding: 8px 10px; font-family: var(--sans); font-size: 13px; outline: none;
+}
+.field select:focus, .field input:focus, textarea:focus { border-color: var(--accent); }
+textarea { font-family: var(--mono); font-size: 11.5px; line-height: 1.5; resize: vertical; min-height: 82px; }
+
+.gen-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+.status { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+.status.err { color: var(--accent); }
+
+.player-card { background: var(--well); border: 1px solid var(--line); border-radius: 9px; padding: 14px 16px; max-width: 100%; }
+.player-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.player-title { font-family: var(--serif); font-size: 20px; font-weight: 600; }
+.player-meta { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+audio { width: 100%; max-width: 100%; min-width: 0; height: 40px; display: block; }
+pre.plan {
+  margin: 12px 0 0; padding: 12px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 7px; font-family: var(--mono); font-size: 11.5px; white-space: pre-wrap;
+  overflow-wrap: anywhere; word-break: break-word; max-width: 100%;
+  max-height: 180px; overflow-y: auto; color: var(--muted);
+}
+
+.edit-box { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.edit-box.disabled-box { opacity: .68; }
+.chips { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0; }
+.edit-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.edit-row input { flex: 1 1 200px; min-width: 0; }
+
+.takes-list { display: grid; gap: 6px; margin-top: 12px; min-width: 0; }
+.take-row {
+  display: flex; align-items: center; gap: 10px; width: 100%; max-width: 100%; min-width: 0; text-align: left;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+  border-radius: 7px; padding: 8px 10px; cursor: pointer; font-size: 12.5px;
+}
+.take-row.active { border-color: var(--accent); background: var(--accent-soft); }
+.take-num { font-family: var(--mono); font-size: 11px; color: var(--muted); flex-shrink: 0; }
+.take-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.take-tag { font-family: var(--mono); font-size: 10px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); flex-shrink: 0; }
+
+footer {
+  margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+  font-family: var(--mono); font-size: 11.5px; color: var(--muted);
+}
+footer a { color: var(--ink); }
+
+.raga-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.swara-ribbon { display: flex; flex-wrap: wrap; gap: 6px; }
+.mobile-catalog-bar { display: none; }
+.raga-strip { display: none; }
+.catalog-chevron { width: 16px; height: 16px; flex-shrink: 0; transition: transform .18s ease; }
+.catalog-panel.is-open .catalog-chevron { transform: rotate(180deg); }
+.raga-chip {
+  appearance: none; flex: 0 0 auto; border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+  border-radius: 999px; padding: 8px 14px; min-height: 44px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; font-family: var(--serif); font-size: 15px; font-weight: 600;
+  scroll-snap-align: start; touch-action: manipulation; white-space: nowrap;
+  transition: border-color .15s, background-color .15s;
+}
+.raga-chip .chip-dev { font-family: var(--sans); font-size: 12px; font-weight: 400; color: var(--muted); }
+.raga-chip.active { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+
+@media (max-width: 860px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .pillars, .feat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .catalog-panel { padding: 12px 14px; }
+  .mobile-catalog-bar { display: flex; align-items: center; gap: 8px; }
+  .mobile-catalog-toggle {
+    flex: 1; min-width: 0; min-height: 44px; justify-content: space-between;
+    padding: 8px 12px; text-align: left;
+  }
+  .mobile-catalog-toggle-text {
+    display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap;
+  }
+  .mobile-catalog-active { font-family: var(--serif); font-size: 16px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; }
+  .mobile-catalog-count { font-family: var(--mono); font-size: 11px; color: var(--muted); flex-shrink: 0; }
+  .mobile-random-btn { min-height: 44px; padding: 8px 12px; flex-shrink: 0; }
+  .raga-strip {
+    display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 2px;
+    scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  }
+  .raga-strip::-webkit-scrollbar { display: none; }
+  .catalog-body { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .catalog-panel.is-open .catalog-body { display: block; }
+  .catalog-panel.is-open .raga-strip { display: none; }
+  .raga-list { max-height: 300px; grid-template-columns: minmax(0, 1fr); }
+  .raga-card { min-height: 48px; padding: 10px 12px; }
+  .tab { min-height: 40px; padding: 6px 12px; font-size: 12px; }
+  .swara-ribbon { gap: 8px; }
+  .swara-pill { min-width: 44px; min-height: 44px; height: auto; padding: 8px 12px; font-size: 14px; touch-action: manipulation; }
+  .btn { min-height: 44px; touch-action: manipulation; }
+  .drone-vol { height: 44px; }
+  .take-row { min-height: 44px; padding: 10px 12px; }
+}
+@media (max-width: 640px) {
+  .pillars, .feat-grid { grid-template-columns: minmax(0, 1fr); }
+  .raga-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .raga-controls > * { width: 100%; justify-content: center; }
+  .raga-controls .drone-vol { padding: 0 12px; }
+  .raga-controls .drone-vol input[type="range"] { flex: 1; min-width: 0; width: 100%; }
+}
+@media (max-width: 560px) {
+  .shell { padding: 14px 14px 48px; }
+  header {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center;
+    gap: 10px 8px; padding-bottom: 14px; margin-bottom: 18px;
+  }
+  .brand, .header-right { display: contents; }
+  .brand-title { grid-row: 1; grid-column: 1; min-width: 0; }
+  .brand-title .kicker { display: none; }
+  .brand-title h1 { font-size: 21px; white-space: nowrap; }
+  .view-switch { grid-row: 1; grid-column: 2; height: 44px; align-items: center; padding: 3px; }
+  .view-pill { min-height: 36px; padding: 0 10px; font-size: 11.5px; display: inline-flex; align-items: center; }
+  #theme-toggle { grid-row: 1; grid-column: 3; width: 44px; min-width: 44px; padding: 0; justify-content: center; }
+  #theme-label { display: none; }
+  .key-box { grid-row: 2; grid-column: 1 / -1; width: 100%; min-height: 44px; padding: 6px 10px; gap: 8px; }
+  .key-box .badge { white-space: nowrap; flex-shrink: 0; font-size: 10.5px; }
+  .key-box input { flex: 1; min-width: 0; width: auto; font-size: 14px; padding-left: 8px; }
+
+  .hero-card { padding: 20px 16px; margin-bottom: 16px; }
+  .hero-title { font-size: clamp(28px, 7.5vw, 38px); }
+  .hero-sub { font-size: 15px; margin-bottom: 18px; }
+  .hero-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .hero-actions .btn { width: 100%; justify-content: center; padding: 10px 12px; }
+  #btn-hero-play { grid-column: 1 / -1; }
+  .pillar { padding: 16px; }
+  .feat-card { padding: 14px 16px; min-height: 44px; }
+
+  .panel { padding: 14px; }
+  .raga-controls .btn { padding: 8px 8px; font-size: 11px; white-space: nowrap; }
+  .controls-grid { grid-template-columns: minmax(0, 1fr); }
+  .meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .meta-cell { padding: 9px 10px; }
+  .ribbon-lbl { width: 100%; margin-bottom: 2px; }
+  .field select, .field input, .search-input, .edit-row input { min-height: 44px; font-size: 16px; }
+  textarea { font-size: 13px; }
+  .gen-bar { flex-direction: column; align-items: stretch; }
+  #btn-generate { width: 100%; justify-content: center; }
+  .player-card { padding: 12px; }
+  .chips .btn { flex: 1 1 calc(50% - 4px); justify-content: center; text-align: center; font-size: 11.5px; padding: 8px 10px; }
+  .edit-row { flex-direction: column; }
+  #btn-apply-edit { width: 100%; justify-content: center; }
+  footer { flex-direction: column; gap: 6px; margin-top: 24px; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="brand">
+      <div class="brand-title">
+        <div class="kicker">Lyria 4 · Indian Classical Studio</div>
+        <h1>Rāga Studio</h1>
+      </div>
+      <nav class="view-switch" aria-label="View mode">
+        <button type="button" class="view-pill active" data-view="overview">Overview</button>
+        <button type="button" class="view-pill" data-view="studio">Studio</button>
+      </nav>
+    </div>
+    <div class="header-right">
+      <div class="key-box">
+        <span class="badge" id="key-badge">Checking key...</span>
+        <input id="api-key-input" type="password" placeholder="BYOK Gemini key" autocomplete="off">
+      </div>
+      <button class="btn" id="theme-toggle" type="button" title="Toggle theme (T)" aria-label="Toggle color theme">
+        <svg class="icon-sun" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        <svg class="icon-moon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <span id="theme-label">Dark</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- OVERVIEW LANDING PAGE -->
+  <section id="view-overview">
+    <div class="hero-card">
+      <div class="kicker">100 Hindustani &amp; Carnatic Rāgas · Just Intonation · Gemini Lyria 4</div>
+      <h2 class="hero-title">Compose authentic Indian classical Rāgas with <span style="white-space:nowrap">Lyria&nbsp;4.</span></h2>
+      <p class="hero-sub">
+        Rāga Studio pairs a zero-cost Just-Intonation Web Audio Tanpura &amp; Swara synthesizer with Google DeepMind's
+        <strong>Lyria 4</strong> music generation engine. Audition any Rāga's Ārohaṇa, Avarohaṇa, and Pakad instantly in the browser,
+        then compile structured Alap → Gat / Kriti compositions in 48 kHz stereo and iterate live via stateful multi-turn edits.
+      </p>
+      <div class="hero-actions">
+        <button type="button" class="btn primary" id="btn-open-studio">
+          Open Studio
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        </button>
+        <button type="button" class="btn" id="btn-hero-random">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+          Random Rāga
+        </button>
+        <button type="button" class="btn" id="btn-hero-play">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          <span id="btn-hero-play-label">Listen: Rāga Yaman (Lyria 4)</span>
+        </button>
+        <audio id="hero-audio" src="./samples/yaman-lyria4.mp3" preload="metadata"></audio>
+      </div>
+    </div>
+
+    <div class="pillars">
+      <div class="pillar">
+        <div class="pillar-num">01 · MUSICOLOGY</div>
+        <h3>100 Classical Rāgas</h3>
+        <p>50 Hindustani &amp; 50 Carnatic rāgas across every Prahara — complete with Vādī, Samvādī, Pakad, and exact Just-Intonation Śruti ratios.</p>
+      </div>
+      <div class="pillar">
+        <div class="pillar-num">02 · ZERO-COST SYNTH</div>
+        <h3>Live Tanpura &amp; Swaras</h3>
+        <p>Tap any note in the Ārohaṇa / Avarohaṇa ribbon or start the 4-string harmonic Tanpura drone in your chosen Śruti (C–A) for $0 offline.</p>
+      </div>
+      <div class="pillar">
+        <div class="pillar-num">03 · LYRIA 4 ENGINE</div>
+        <h3>48 kHz + Multi-Turn Edits</h3>
+        <p>Generate full Alap → Tāla pieces via <code>/v1beta/interactions</code>, then swap instruments, accelerate to Drut, or strip to Alap using <code>previous_interaction_id</code>.</p>
+      </div>
+    </div>
+
+    <div class="panel-head" style="margin-bottom:12px">
+      <span class="label">Jump Directly into a Rāga</span>
+      <span class="badge">Click any card to open in Studio</span>
+    </div>
+    <div class="feat-grid" id="featured-ragas"></div>
+  </section>
+
+  <!-- STUDIO WORKBENCH -->
+  <div id="view-studio" class="layout" hidden>
+    <aside class="panel catalog-panel" id="catalog-panel">
+      <div class="mobile-catalog-bar">
+        <button type="button" class="btn mobile-catalog-toggle" id="btn-catalog-toggle" aria-expanded="false" aria-controls="catalog-body">
+          <span class="mobile-catalog-toggle-text">
+            <span class="mobile-catalog-active" id="mobile-active-raga">Rāga Yaman</span>
+            <span class="mobile-catalog-count" id="mobile-raga-count">100 rāgas</span>
+          </span>
+          <svg class="catalog-chevron" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <button type="button" class="btn mobile-random-btn" id="btn-mobile-random" title="Synthesize Random Rāga (R)" aria-label="Synthesize Random Rāga">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+          Random
+        </button>
+      </div>
+      <div class="raga-strip" id="raga-strip" aria-label="Quick rāga selector"></div>
+      <div class="catalog-body" id="catalog-body">
+        <div class="panel-head">
+          <span class="label">Rāgas <span id="raga-count"></span></span>
+          <div class="tabs">
+            <button type="button" class="tab active" data-trad="All">All</button>
+            <button type="button" class="tab" data-trad="Hindustani">Hindustani</button>
+            <button type="button" class="tab" data-trad="Carnatic">Carnatic</button>
+          </div>
+        </div>
+        <button type="button" class="btn btn-random-full" id="btn-random-raga" title="Procedurally synthesize a musicologically valid Rāga (Shortcut: R)">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+          Synthesize Random Rāga (R)
+        </button>
+        <input type="search" id="raga-search" class="search-input" placeholder="Filter 100 rāgas, prahara, rasa...">
+        <div class="raga-list" id="raga-list"></div>
+      </div>
+    </aside>
+
+    <main class="main-col">
+      <section class="panel">
+        <div class="raga-hero-head">
+          <div>
+            <h2 id="raga-title">Rāga Yaman</h2>
+            <div class="badge" id="raga-parent" style="margin-top:4px"></div>
+          </div>
+          <div class="raga-controls">
+            <button type="button" class="btn" id="btn-tuning" title="Toggle Just Intonation vs 12-TET equal temperament">
+              Tuning: 5-Limit JI
+            </button>
+            <button type="button" class="btn" id="btn-drone">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+              Tanpura Drone
+            </button>
+            <label class="drone-vol" title="Tanpura drone volume">
+              <span>Vol</span>
+              <input id="drone-vol" type="range" min="0" max="100" value="42">
+            </label>
+            <button type="button" class="btn" id="btn-scale">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              Play Scale ($0)
+            </button>
+          </div>
+        </div>
+
+        <div class="meta-grid">
+          <div class="meta-cell"><div class="label">Prahara</div><div class="meta-val" id="raga-prahara"></div></div>
+          <div class="meta-cell"><div class="label">Rasa / Mood</div><div class="meta-val" id="raga-rasa"></div></div>
+          <div class="meta-cell"><div class="label">Vādī / Samvādī</div><div class="meta-val mono" id="raga-vadi"></div></div>
+          <div class="meta-cell"><div class="label">Pakad (Phrase)</div><div class="meta-val mono" id="raga-pakad"></div></div>
+          <div class="meta-cell" style="grid-column:1 / -1"><div class="label">Plomp-Levelt Sensory Consonance (just-intonation)</div><div class="meta-val mono" id="raga-acoustics"></div></div>
+        </div>
+
+        <div class="ribbon-row">
+          <span class="ribbon-lbl">Ārohaṇa ↑</span>
+          <div id="aro-ribbon" class="swara-ribbon"></div>
+        </div>
+        <div class="ribbon-row" style="margin-bottom:0">
+          <span class="ribbon-lbl">Avarohaṇa ↓</span>
+          <div id="ava-ribbon" class="swara-ribbon"></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <span class="label">Composition &amp; Lyria 4 Prompt Compiler</span>
+          <span class="badge">POST /v1beta/interactions · lyria-4</span>
+        </div>
+
+        <div class="controls-grid">
+          <div class="field"><label class="label" for="sel-sruti">Śruti (Tonic Sa)</label><select id="sel-sruti"></select></div>
+          <div class="field"><label class="label" for="sel-tala">Tāla (Rhythm Cycle)</label><select id="sel-tala"></select></div>
+          <div class="field"><label class="label" for="sel-instrument">Lead Instrument</label><select id="sel-instrument"></select></div>
+          <div class="field"><label class="label" for="sel-laya">Laya (Tempo)</label><select id="sel-laya"></select></div>
+        </div>
+
+        <div class="field" style="margin-bottom:10px">
+          <label class="label" for="custom-notes">Optional Artistic Direction</label>
+          <input id="custom-notes" type="text" placeholder="e.g., Add soft monsoon rain ambience, or start with a 15s Tabla solo">
+        </div>
+
+        <div class="field">
+          <label class="label" for="prompt-preview">Compiled Lyria 4 Prompt (Editable)</label>
+          <textarea id="prompt-preview"></textarea>
+        </div>
+
+        <div class="gen-bar">
+          <span class="status" id="gen-status">Press Play below for the pre-generated Lyria 4 Rāga Yaman, or compose a new track.</span>
+          <button type="button" class="btn primary" id="btn-generate">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            Generate with Lyria 4 ($0.10)
+          </button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <span class="label">Master Output &amp; Multi-Turn Co-Production</span>
+          <a class="btn" id="btn-download" href="./samples/yaman-lyria4.mp3" download="yaman-lyria4.mp3">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Download MP3
+          </a>
+        </div>
+
+        <div class="player-card">
+          <div class="player-top">
+            <div>
+              <div class="player-title" id="player-title"></div>
+              <div class="player-meta" id="player-meta"></div>
+            </div>
+          </div>
+          <audio id="audio-player" controls preload="metadata"></audio>
+          <pre class="plan" id="song-plan"></pre>
+        </div>
+
+        <div class="edit-box" id="edit-section">
+          <div class="panel-head" style="margin-bottom:4px">
+            <span class="label">Iterative Co-Production (previous_interaction_id)</span>
+            <span class="badge" id="edit-hint"></span>
+          </div>
+          <div class="chips">
+            <button type="button" class="btn" data-edit-chip="Swap the lead instrument to an expressive North Indian Bansuri bamboo flute while keeping the exact same raga notes, tanpura drone, and tala rhythm.">Swap → Bansuri</button>
+            <button type="button" class="btn" data-edit-chip="Accelerate the second half into a virtuosic Drut Laya (145 BPM) with brisk taans and a crisp three-fold Tabla Tihai landing on Sam.">Accelerate → Drut + Tihai</button>
+            <button type="button" class="btn" data-edit-chip="Strip away all percussion and transform this into a pure meditative unmetered Alap with only the lead instrument and resonant Tanpura drone.">Strip → Pure Alap</button>
+            <button type="button" class="btn" data-edit-chip="Re-orchestrate in Carnatic concert style with Saraswati Veena lead, Mridangam percussion, and Ghatam clay pot accent.">Re-orchestrate → Carnatic</button>
+          </div>
+          <div class="edit-row">
+            <input id="custom-edit" type="text" placeholder="Or type any stateful edit (e.g. 'Add Carnatic violin call-and-response after 0:40')">
+            <button type="button" class="btn primary" id="btn-apply-edit">Apply Edit</button>
+          </div>
+        </div>
+
+        <div class="takes-list" id="takes-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <footer>
+    <span>Rāga Studio · 100 Rāgas · Powered by Gemini Lyria 4 + Just-Intonation Web Audio</span>
+    <span><a href="https://h3manth.com" target="_blank" rel="noopener">Made with ♥ Hemanth HM</a></span>
+  </footer>
+</div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

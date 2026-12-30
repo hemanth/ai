@@ -1,0 +1,25 @@
+# Rāga Studio
+
+> Zero-cost Just-Intonation Web Audio Tanpura & Swara synthesizer for 100 Hindustani & Carnatic Rāgas, paired with Google DeepMind Gemini Lyria 4 (48 kHz stereo) music generation and stateful multi-turn co-production.
+
+- Canonical URL: https://h3manth.com/ai/raga/
+- Machine-readable 100-Rāga JSON catalog: https://h3manth.com/ai/raga/ragas.json
+- Open-source synthesis engine: https://github.com/hemanth/just-intonation
+- Author: Hemanth HM (https://h3manth.com)
+
+## Capabilities
+- **100 Classical Rāgas**: 50 Hindustani (across all 10 Bhatkhande Thaats) and 50 Carnatic (major Melakartas & Ghana/Janya concert ragas), each with Ārohaṇa, Avarohaṇa, Vādī, Samvādī, Prahara, Rasa, Pakad, and Tanpura tuning (`P` or `M`).
+- **Procedural Random Rāga Generator**: Synthesizes musicologically valid Audava (5), Shadava (6), or Sampoorna (7) ragas with Purvanga–Uttaranga Vādī/Samvādī pairs and Bhatkhande time-theory Prahara/Rasa.
+- **Just-Intonation Web Audio Engine (`just-intonation`)**: 5-Limit JI vs 12-TET A/B switching, real-time Plomp-Levelt (1965) / Sethares (1993) sensory dissonance readout, and 6-partial acoustic Jawari Tanpura drone with live volume control.
+- **Gemini Lyria 4 Integration (`lyria-4`)**: Compiles structured Alap → Tāla Gat/Kriti prompts for `POST /ai/raga/api/lyria` (BYOK `x-goog-api-key`) with stateful multi-turn editing via `previous_interaction_id`.
+
+## Endpoints
+- `GET https://h3manth.com/ai/raga/ragas.json` — Full 100-Rāga structured JSON dataset.
+- `GET https://h3manth.com/ai/raga/api/status` — Engine health and Lyria 4 BYOK status.
+- `POST https://h3manth.com/ai/raga/api/lyria` — Proxies `{ input, previous_interaction_id }` to Gemini Lyria 4 using the caller's `x-goog-api-key` header.
+
+## WebMCP Browser Tools
+When opened in a WebMCP-enabled browser (`document.modelContext`), Rāga Studio registers:
+- `select_raga({ query })` — Opens Studio on any matching Hindustani/Carnatic rāga and returns its scale, Plomp-Levelt metrics, and compiled Lyria 4 prompt.
+- `synthesize_random_raga()` — Generates a new musicologically valid procedural rāga and returns its full spec and Lyria 4 prompt.
+- `play_raga_scale()` — Plays the active rāga's Ārohaṇa & Avarohaṇa in Just Intonation via Web Audio.
