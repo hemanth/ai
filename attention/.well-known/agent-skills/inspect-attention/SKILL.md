@@ -7,7 +7,7 @@ description: Inspect GPT-2 BPE token IDs, 768-D embeddings, Leave-One-Out causal
 
 ## Usage
 
-### 1. In-Browser WebMCP (`navigator.modelContext`)
+### 1. In-Browser WebMCP (`document.modelContext`)
 Call the registered `inspect_transformer_attention` tool or `window.__attentionInspector.setSentence(sentence, focusIdx)`.
 
 ### 2. HTTP / Markdown Negotiation

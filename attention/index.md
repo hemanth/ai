@@ -54,7 +54,7 @@ Stacking Transformer layers projects the final hidden state onto the 50,257-toke
 - `"Astronauts landed on the"` → `"moon"` (59%, logit `-60.31`, BPE `#8824`)
 
 ## Agent & Programmatic Interfaces
-- **WebMCP Tool**: `inspect_transformer_attention({ sentence, focusIdx })` registered on `navigator.modelContext`
+- **WebMCP Tool**: `inspect_transformer_attention({ sentence, focusIdx })` registered on `document.modelContext`
 - **HTTP Inference API**: `GET /api/infer?text=Astronauts+landed+on+the&focusIdx=3`
 - **API Catalog (RFC 9727)**: `/ai/attention/.well-known/api-catalog`
 - **A2A Agent Card**: `/ai/attention/.well-known/agent-card.json`

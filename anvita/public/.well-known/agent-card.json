@@ -1,0 +1,10 @@
+{
+  "name": "anvita",
+  "description": "Interactive split-screen comparison of Transformer Scaled Dot-Product Self-Attention and Prabhakara Mimamsa Anvitabhidhana-vada.",
+  "url": "https://h3manth.com/ai/anvita/",
+  "version": "1.0.0",
+  "capabilities": {
+    "webmcp": true,
+    "tools": ["inspect_anvita_attention"]
+  }
+}

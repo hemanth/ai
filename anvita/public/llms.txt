@@ -1,0 +1,15 @@
+# Anvita — Transformer Self-Attention vs. Anvitābhidhāna-vāda
+
+> Interactive split-screen mathematical and epistemological comparison of Transformer Scaled Dot-Product Self-Attention (Vaswani et al., 2017) and Prābhākara Pūrva-Mīmāṃsā Anvitābhidhāna-vāda, dissecting Dr. Prathosh A.P.'s (IISc) lecture (`https://x.com/prathoshap/status/2120500554631991759`).
+
+## Core Thesis
+1. **Structural Convergence**: Both Transformer Self-Attention and Anvitābhidhāna-vāda reject isolated lexical atomism. In Self-Attention, each token queries all co-occurring tokens via `α_{ij} = softmax_j((q_i^T k_j / √d_k - λ|i-j|) / τ)` to form `z_i = ∑_j α_{ij} v_j`. In Anvitābhidhāna-vāda (`sarveṣāṃ padānāṃ yogyetarānvita-svārtheṣu śaktiḥ`), a word's primary potency (`śakti`) inherently embeds expectancy for compatible (`yogya`) co-words, resolving into `viśeṣānvaya` upon sentence utterance (`vākya-prayoga`).
+2. **Formal Divergences**:
+   - **Softmax Simplex vs. Yogyatā Veto**: Row-stochastic softmax enforces `∑_j α_{ij} = 1` even on contradictory inputs ("moisten the garden with fire"), whereas Mīmāṃsā `yogyatā` triggers a hard epistemic veto (`bādha = 0`).
+   - **Gradient Optimization vs. Normative Epistemology**: Transformers learn billions of continuous weights `W_Q, W_K, W_V` in `O(n^2 d)` FLOPs for next-token prediction; Anvitābhidhāna-vāda is a non-parametric theory of human `śābdabodha`.
+3. **Methodological Caveat (02:02–02:53)**: Dr. Prathosh explicitly stresses that algorithmic attention is NOT the `mūla-uddeśa` (primary purpose) of Śāstra; the correspondence is an incidental conceptual convergence.
+
+## Programmatic Agent API
+- `window.anvitaAgent.getState()`
+- `window.anvitaAgent.selectExample({ idOrIndex: 'microphone' | 'mimamsa_cow' | 'polysemy' | 'agnina_sincati', focusIdx })`
+- `window.anvitaAgent.setParams({ temperature, posDecay, isolatedMode, focusIdx })`

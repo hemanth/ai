@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Transformer vs. Anvitābhidhāna — Contextual Meaning &amp; Self-Attention</title>
+  <meta name="description" content="A minimal, technical split-screen dissection of Dr. Prathosh A.P.'s (IISc) lecture comparing Transformer Scaled Dot-Product Self-Attention with Prābhākara Mīmāṃsā Anvitābhidhāna-vāda." />
+  <meta name="theme-color" content="#f5f4f0" />
+
+  <link rel="canonical" href="https://h3manth.com/ai/anvita/" />
+  <meta property="og:url" content="https://h3manth.com/ai/anvita/" />
+  <meta property="og:title" content="Transformer Self-Attention vs. Anvitābhidhāna-vāda" />
+  <meta property="og:description" content="Interactive mathematical &amp; epistemological split-screen analysis of contextual token binding (QKᵀ/√d_k) vs. Pūrva-Mīmāṃsā relational semantics (viśeṣānvaya)." />
+  <meta property="og:type" content="article" />
+  <meta property="og:image" content="https://h3manth.com/ai/anvita/og.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Split-screen technical comparison between Transformer Scaled Dot-Product Self-Attention and Prabhakara Mimamsa Anvitabhidhana-vada" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Transformer Self-Attention vs. Anvitābhidhāna-vāda" />
+  <meta name="twitter:description" content="Minimal science-baked comparison of Vaswani et al. (2017) Attention and Prābhākara Mīmāṃsā Anvitābhidhāna-vāda, dissecting @prathoshap's lecture." />
+  <meta name="twitter:image" content="https://h3manth.com/ai/anvita/og.png" />
+
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23121214'/%3E%3Cline x1='32' y1='10' x2='32' y2='54' stroke='%23f5f4f0' stroke-width='2' stroke-dasharray='3 3'/%3E%3Ccircle cx='17' cy='22' r='4' fill='%23f5f4f0'/%3E%3Ccircle cx='17' cy='42' r='4' fill='%23f5f4f0'/%3E%3Cpath d='M21 22 C28 22, 24 42, 43 42' stroke='%23f5f4f0' stroke-width='2.2' fill='none'/%3E%3Ccircle cx='47' cy='22' r='4' stroke='%23f5f4f0' stroke-width='2.2' fill='none'/%3E%3Ccircle cx='47' cy='42' r='4' fill='%23f5f4f0'/%3E%3C/svg%3E" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,500;0,600;0,700;1,400&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet" />
+
+  <link rel="llms" href="./llms.txt" type="text/plain" />
+  <link rel="describedby" href="./llms.txt" type="text/plain" />
+
+  <style>
+    html,body{margin:0;padding:0;background:#f5f4f0;color:#121214;font-family:"Inter",-apple-system,BlinkMacSystemFont,sans-serif;-webkit-font-smoothing:antialiased}
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  </style>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Transformer Self-Attention vs. Anvitābhidhāna-vāda",
+    "description": "Technical split-screen comparison and mathematical analysis of Dr. Prathosh A.P.'s (IISc) lecture on Transformer Self-Attention and Prābhākara Mīmāṃsā Anvitābhidhāna-vāda.",
+    "author": { "@type": "Person", "name": "Hemanth HM", "url": "https://h3manth.com" },
+    "about": [
+      "Transformer Self-Attention",
+      "Anvitabhidhana-vada",
+      "Purva Mimamsa",
+      "Philosophy of Language",
+      "Computational Linguistics"
+    ]
+  }
+  </script>
+</head>
+<body>
+  <div class="page-frame">
+    <!-- Header -->
+    <header class="masthead">
+      <div class="masthead-top">
+        <span class="eyebrow">COMPUTATIONAL SEMANTICS · TECHNICAL DISSECTION</span>
+        <a
+          class="source-pill"
+          href="https://x.com/prathoshap/status/2120500554631991759"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="5 3 19 12 5 21 5 3" />
+          </svg>
+          <span>Source Clip · Dr. Prathosh A.P. (IISc) · 02:53</span>
+        </a>
+      </div>
+
+      <h1 class="hero-title">Transformer Self-Attention <em>vs.</em> Anvitābhidhāna-vāda</h1>
+      <p class="hero-thesis">
+        In the clip, Dr. Prathosh A.P. maps a structural parallel between <strong>Scaled Dot-Product Self-Attention</strong> (Vaswani et al., 2017) and <strong>Anvitābhidhāna-vāda</strong> (Prābhākara Pūrva-Mīmāṃsā &amp; Vedānta): neither treats a word/token as conveying standalone meaning in isolation—relational binding across compatible constituents IS the unit of meaning—while stressing that this parallel is an <strong>incidental structural convergence</strong>, not the epistemic aim (<em>mūla-uddeśa</em>) of Śāstra.
+      </p>
+    </header>
+
+    <!-- Interactive Utterance & Control Bar -->
+    <section class="control-deck" aria-label="Interactive sentence and parameter controls">
+      <div class="preset-row" role="tablist" aria-label="Diagnostic sentences" id="preset-tabs"></div>
+
+      <div class="utterance-stage">
+        <div class="utterance-label-row">
+          <span class="mono-tag" id="active-source-tag"></span>
+          <span class="mono-hint">Select any token / pada to inspect synchronized binding</span>
+        </div>
+        <div class="token-strip" id="token-strip" role="group" aria-label="Tokens in utterance"></div>
+        <p class="utterance-summary" id="utterance-summary"></p>
+      </div>
+
+      <div class="param-bar">
+        <div class="param-group">
+          <label for="temp-slider" class="param-label">
+            <span>Softmax Temp <code>τ</code></span>
+            <output id="temp-val" for="temp-slider">0.75</output>
+          </label>
+          <input type="range" id="temp-slider" min="0.25" max="2.00" step="0.05" value="0.75" />
+        </div>
+
+        <div class="param-group">
+          <label for="pos-slider" class="param-label">
+            <span>Locality / Āsatti <code>λ</code></span>
+            <output id="pos-val" for="pos-slider">0.12</output>
+          </label>
+          <input type="range" id="pos-slider" min="0.00" max="0.50" step="0.02" value="0.12" />
+        </div>
+
+        <div class="param-group mode-toggle-group">
+          <span class="param-label"><span>Regime Contrast</span></span>
+          <div class="segmented-btn" role="group" aria-label="Contextual versus isolated lookup">
+            <button type="button" id="btn-mode-contextual" class="seg-item active" aria-pressed="true">
+              Contextual (Attention / Anvita)
+            </button>
+            <button type="button" id="btn-mode-isolated" class="seg-item" aria-pressed="false">
+              Isolated (Static E[w] / Abhihita)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile Pane Filter (< 880px) -->
+      <div class="mobile-pane-switch" role="tablist" aria-label="Mobile column view">
+        <button type="button" class="m-tab active" data-pane="both" role="tab" aria-selected="true">Split Stack</button>
+        <button type="button" class="m-tab" data-pane="transformer" role="tab" aria-selected="false">Transformer</button>
+        <button type="button" class="m-tab" data-pane="anvita" role="tab" aria-selected="false">Anvitābhidhāna</button>
+      </div>
+    </section>
+
+    <!-- Synchronized 4-Phase Animated Execution Trace -->
+    <section class="anim-deck" id="anim-deck" data-view="both" aria-labelledby="anim-heading">
+      <div class="anim-toolbar">
+        <div class="anim-title-block">
+          <span class="eyebrow">LIVE ANIMATED COMPARISON · SYNCHRONIZED 4-PHASE TRACE</span>
+          <h2 id="anim-heading" class="anim-title">Forward Pass <em>vs.</em> Śābdabodha Execution</h2>
+        </div>
+
+        <div class="anim-controls" role="group" aria-label="Animation playback controls">
+          <button type="button" class="anim-btn anim-play-btn" id="anim-play-btn" aria-pressed="true">
+            <span id="anim-play-icon" aria-hidden="true">❚❚</span>
+            <span id="anim-play-label">Pause</span>
+          </button>
+          <button type="button" class="anim-btn" id="anim-step-btn" title="Advance one phase">
+            Step ▸
+          </button>
+          <button type="button" class="anim-btn" id="anim-speed-btn" title="Cycle playback speed">
+            1.0×
+          </button>
+        </div>
+      </div>
+
+      <div class="anim-phase-rail" role="group" aria-label="Jump to execution phase">
+        <button type="button" class="phase-pill active" data-phase="0">
+          <span class="phase-num">01</span>
+          <span class="phase-text">Token E[w] / Anvita-Śakti</span>
+        </button>
+        <button type="button" class="phase-pill" data-phase="1">
+          <span class="phase-num">02</span>
+          <span class="phase-text">QK<sup>⊤</sup>/√d<sub>k</sub> / Ākāṅkṣā</span>
+        </button>
+        <button type="button" class="phase-pill" data-phase="2">
+          <span class="phase-num">03</span>
+          <span class="phase-text">Softmax Δ<sup>n−1</sup> / Yogyatā</span>
+        </button>
+        <button type="button" class="phase-pill" data-phase="3">
+          <span class="phase-num">04</span>
+          <span class="phase-text">Context z<sub>i</sub> / Viśeṣānvaya</span>
+        </button>
+      </div>
+
+      <div class="anim-scrubber-row">
+        <label for="anim-scrubber" class="anim-scrub-label">
+          <span>Timeline <code>t</code></span>
+          <output id="anim-time-val" for="anim-scrubber">0.00</output>
+        </label>
+        <input type="range" id="anim-scrubber" min="0" max="1" step="0.005" value="0" />
+      </div>
+
+      <div class="anim-split-grid">
+        <!-- Animated Left: Transformer -->
+        <div class="anim-pane anim-pane-tf">
+          <div class="anim-pane-head">
+            <span class="pane-kicker">TRANSFORMER TRACE · CONTINUOUS ℝ⁸</span>
+            <span class="anim-stage-tag" id="anim-tf-badge">PHASE 01</span>
+          </div>
+          <div class="anim-Equation-bar" id="anim-tf-readout"></div>
+          <div class="anim-canvas-wrap" id="anim-tf-svg"></div>
+        </div>
+
+        <!-- Animated Right: Anvitabhidhana -->
+        <div class="anim-pane anim-pane-an">
+          <div class="anim-pane-head">
+            <span class="pane-kicker">ANVITĀBHIDHĀNA TRACE · EPISTEMIC GATE</span>
+            <span class="anim-stage-tag" id="anim-an-badge">PHASE 01</span>
+          </div>
+          <div class="anim-Equation-bar" id="anim-an-readout"></div>
+          <div class="anim-canvas-wrap" id="anim-an-svg"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Primary 50/50 Split-Screen Workbench -->
+    <main class="split-workbench" id="split-workbench" data-view="both">
+      <!-- LEFT PANE: TRANSFORMER -->
+      <section class="pane pane-transformer" aria-labelledby="pane-tf-title">
+        <div class="pane-header">
+          <div>
+            <span class="pane-kicker">MODERN DEEP LEARNING · VASWANI ET AL. (2017)</span>
+            <h2 id="pane-tf-title" class="pane-title">Transformer Self-Attention</h2>
+          </div>
+          <span class="pane-badge">Differentiable ℝ<sup>n×d</sup></span>
+        </div>
+
+        <div class="formula-box">
+          <div class="formula-label">Core Operator (Scaled Dot-Product)</div>
+          <div class="formula-math">
+            α<sub>ij</sub> = softmax<sub>j</sub>((q<sub>i</sub><sup>⊤</sup>k<sub>j</sub> / √d<sub>k</sub> − λ|i−j|) / τ), &nbsp; z<sub>i</sub> = ∑<sub>j=1</sub><sup>n</sup> α<sub>ij</sub> v<sub>j</sub>
+          </div>
+        </div>
+
+        <div class="viz-card">
+          <div class="viz-header">
+            <span class="viz-title">Query → Key Attention Arcs (<code id="tf-focus-token"></code>)</span>
+            <span class="viz-metric" id="tf-entropy-readout"></span>
+          </div>
+          <div class="arc-container" id="tf-arc-svg"></div>
+        </div>
+
+        <div class="viz-card">
+          <div class="viz-header">
+            <span class="viz-title">Row-Stochastic Matrix α<sub>ij</sub> (n × n)</span>
+            <span class="viz-metric">∑<sub>j</sub> α<sub>ij</sub> = 1.000</span>
+          </div>
+          <div class="matrix-scroll">
+            <div id="tf-matrix"></div>
+          </div>
+        </div>
+
+        <div class="readout-grid" id="tf-readouts"></div>
+      </section>
+
+      <!-- RIGHT PANE: ANVITABHIDHANA-VADA -->
+      <section class="pane pane-anvita" aria-labelledby="pane-an-title">
+        <div class="pane-header">
+          <div>
+            <span class="pane-kicker">PRĀBHĀKARA PŪRVA-MĪMĀṂSĀ &amp; VEDĀNTA</span>
+            <h2 id="pane-an-title" class="pane-title">Anvitābhidhāna-vāda</h2>
+          </div>
+          <span class="pane-badge">Epistemic Śābdabodha</span>
+        </div>
+
+        <div class="formula-box sastra-box">
+          <div class="formula-label">Canonical Sūtra Quoted in Video (00:46 &amp; 01:44)</div>
+          <div class="sastra-deva">सर्वेषां पदानां योग्येतरान्वितस्वार्थेषु शक्तिः</div>
+          <div class="sastra-iast">sarveṣāṃ padānāṃ yogya-itara-anvita-svārtheṣu śaktiḥ</div>
+        </div>
+
+        <div class="viz-card">
+          <div class="viz-header">
+            <span class="viz-title">Kāraka-Anvaya Expectancy Graph (<code id="an-focus-token"></code>)</span>
+            <span class="viz-metric" id="an-validity-badge"></span>
+          </div>
+          <div class="arc-container" id="an-arc-svg"></div>
+        </div>
+
+        <div class="viz-card">
+          <div class="viz-header">
+            <span class="viz-title">Tri-Condition Śābdabodha Gate</span>
+            <span class="viz-metric">Ākāṅkṣā ∧ Yogyatā ∧ Āsatti</span>
+          </div>
+          <div class="gate-list" id="an-gates"></div>
+        </div>
+
+        <div class="state-reduction" id="an-reduction"></div>
+      </section>
+    </main>
+
+    <!-- Synchronized 6-Axis Architectural & Epistemological Comparison -->
+    <section class="section-block" aria-labelledby="matrix-heading">
+      <div class="section-head">
+        <span class="eyebrow">STRUCTURAL ISOMORPHISM &amp; FORMAL DIVERGENCE</span>
+        <h2 id="matrix-heading" class="section-title">Six-Axis Technical Specification</h2>
+        <p class="section-desc">
+          Where the two frameworks align mathematically—and where statistical GPU optimization diverges sharply from normative Śāstric semantics.
+        </p>
+      </div>
+
+      <div class="spec-ledger" id="spec-ledger"></div>
+    </section>
+
+    <!-- Timestamped Dissection of the 02:53 Video -->
+    <section class="section-block" aria-labelledby="timeline-heading">
+      <div class="section-head">
+        <span class="eyebrow">CHRONOLOGICAL TRANSCRIPT ANALYSIS · 00:00 – 02:53</span>
+        <h2 id="timeline-heading" class="section-title">What Is Said in the Video — Step by Step</h2>
+      </div>
+
+      <div class="timeline-grid" id="timeline-grid"></div>
+
+      <aside class="caveat-banner" aria-label="Methodological caveat from video">
+        <div class="caveat-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+        </div>
+        <div>
+          <h3 class="caveat-title">Why Knowing Anvitābhidhāna Did Not Produce the Transformer (02:02 – 02:53)</h3>
+          <p class="caveat-body">
+            Dr. Prathosh explicitly cautions against retrospective triumphalism: formulating a philosophical theory of how conscious humans cognize connected sentence meaning (<em>śābdabodha</em>) has a completely different epistemic aim (<em>mūla-uddeśa</em>) than parameterizing differentiable matrix projections <code>W<sub>Q</sub>, W<sub>K</sub>, W<sub>V</sub></code> trained by gradient descent over next-token log-likelihood. Recognizing the structural isomorphism enriches conceptual clarity without conflating hermeneutics with statistical machine learning.
+          </p>
+        </div>
+      </aside>
+    </section>
+
+    <footer class="site-footer">
+      <div class="footer-links">
+        <a href="https://x.com/prathoshap/status/2120500554631991759" target="_blank" rel="noopener noreferrer">@prathoshap clip</a>
+        <span aria-hidden="true">·</span>
+        <a href="./llms.txt">llms.txt</a>
+        <span aria-hidden="true">·</span>
+        <a href="./.well-known/agent-card.json">agent-card.json</a>
+      </div>
+      <p class="footer-credit">
+        Made with <span>♥</span> <a href="https://h3manth.com" target="_blank" rel="noopener noreferrer">Hemanth HM</a>
+      </p>
+    </footer>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

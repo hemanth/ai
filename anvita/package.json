@@ -1,0 +1,15 @@
+{
+  "name": "anvita",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Minimal, science-baked split-screen technical comparison of Transformer Self-Attention and Prabhakara Mimamsa Anvitabhidhana-vada based on Dr. Prathosh A.P.'s lecture.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}

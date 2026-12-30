@@ -15,4 +15,4 @@
 - **3D Embedding & RoPE Visualization**: Projects 768-D Layer-0 and Layer-5 hidden states into interactive Three.js 3D space.
 - **Leave-One-Out Causal Attention Attribution**: Measures exact output logit shifts (`Δlogit`) when masking each upstream word's BPE span alongside multi-head Key/Value cosine similarity.
 - **50,257-Vocabulary Next-Token Logits**: Decodes top semantic next-token predictions with raw logits, softmax probabilities, and BPE IDs.
-- **WebMCP Integration**: Exposes `inspect_transformer_attention` via `navigator.modelContext.registerTool` for browser-native AI agents.
+- **WebMCP Integration**: Exposes `inspect_transformer_attention` via WebMCP (`document.modelContext`) for browser-native AI agents.

@@ -69,28 +69,44 @@
 
   <!-- WebMCP Runtime Declaration for In-Browser AI Agents -->
   <script type="module">
-    function registerWebMcpTools() {
-      if (typeof navigator === 'undefined' || !('modelContext' in navigator) || !navigator.modelContext) return;
+    /** WebMCP has lived in three places. The tool object carries both the flat and the nested description. */
+    function registerTool({ name, readOnly, execute, ...words }) {
+      const at = window.toolManager ?? document.modelContext ?? navigator.modelContext;
+      if (!at?.registerTool) return;
+      const failed = (e) => console.warn(`WebMCP: ${name} was not registered`, e);
       try {
-        navigator.modelContext.registerTool({
-          name: 'inspect_transformer_attention',
-          description: 'Run a sentence through the live DistilGPT-2 (6L, 12H, 768d) ONNX Transformer and return BPE token IDs, causal attention Softmax matrix, 3D Layer-0 embedding coordinates, and top-4 next-token vocabulary logits.',
-          parameters: {
-            type: 'object',
-            properties: {
-              sentence: { type: 'string', description: 'Input sentence to analyze (up to 7 words)' },
-              focusIdx: { type: 'number', description: 'Optional 0-based token index to focus' }
-            },
-            required: ['sentence']
+        Promise.resolve(at.registerTool({
+          name,
+          ...words,
+          annotations: { readOnlyHint: readOnly },
+          naturalLanguageProperties: { ...words, annotations: { effectHint: readOnly ? 'none' : 'modifies' } },
+          execute: async (input) => execute(input ?? {})
+        })).catch(failed);
+      } catch (e) { failed(e); }
+    }
+
+    function registerWebMcpTools() {
+      registerTool({
+        name: 'inspect_transformer_attention',
+        title: 'Inspect a sentence',
+        readOnly: false,
+        description: 'Run a sentence through the live DistilGPT-2 (6L, 12H, 768d) ONNX Transformer and return BPE token IDs, causal attention Softmax matrix, 3D Layer-0 embedding coordinates, and top-4 next-token vocabulary logits.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            sentence: { type: 'string', description: 'Input sentence to analyze (up to 7 words)' },
+            focusIdx: { type: 'number', description: 'Optional 0-based token index to focus' }
           },
-          handler: async ({ sentence, focusIdx }) => {
-            if (window.__attentionInspector) {
-              return await window.__attentionInspector.setSentence(sentence, focusIdx ?? null);
-            }
-            return { error: 'Inspector initializing' };
+          required: ['sentence']
+        },
+        outputSchema: { type: 'object' },
+        execute: async ({ sentence, focusIdx }) => {
+          if (window.__attentionInspector) {
+            return await window.__attentionInspector.setSentence(sentence, focusIdx ?? null);
           }
-        });
-      } catch {}
+          return { error: 'Inspector initializing' };
+        }
+      });
     }
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', registerWebMcpTools);
