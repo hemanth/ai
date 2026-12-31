@@ -7,9 +7,9 @@
     <title>LLM Inference - Local AI Chat</title>
     <link rel="canonical" href="https://h3manth.com/ai/llm-inference/">
     <meta name="description"
-        content="Chat with an on-device LLM running in your browser via Chrome Gemini Nano or Gemma 4 E2B WebGPU.">
+        content="Chat locally in your browser with Chrome Gemini Nano, LFM2.5-350M (mobile), Bonsai 1.7B 1-bit, or Gemma 4 E2B WebGPU.">
     <meta property="og:title" content="LLM Inference - Local AI Chat">
-    <meta property="og:description" content="Chat locally with Gemini Nano or Gemma 4 E2B in your browser.">
+    <meta property="og:description" content="Chat locally with Gemini Nano, LFM2.5-350M, Bonsai 1.7B, or Gemma 4 E2B in your browser.">
     <meta property="og:url" content="https://h3manth.com/ai/llm-inference/">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -302,7 +302,9 @@
             <p class="subtitle">Local chat in your browser</p>
         </div>
         <select id="model-select" class="model-select" aria-label="Language model">
-            <option value="auto" selected>Auto (Gemini Nano / Gemma 4 E2B)</option>
+            <option value="auto" selected>Auto (Gemini Nano / LFM2.5-350M)</option>
+            <option value="lfm25-350m">LFM2.5-350M (243 MB Mobile)</option>
+            <option value="bonsai-1.7b">Bonsai 1.7B 1-bit (277 MB WebGPU)</option>
             <option value="gemma4-e2b">Gemma 4 E2B (1.9 GB WebGPU)</option>
         </select>
     </header>
@@ -313,7 +315,7 @@
             <div class="progress-bar-container">
                 <div class="progress-bar" id="progress-bar"></div>
             </div>
-            <p class="model-info" id="model-info">Chrome Built-in Gemini Nano (0 MB) or Gemma 4 E2B WebGPU (1.9 GB)</p>
+            <p class="model-info" id="model-info">Chrome Gemini Nano (0 MB) or mobile-safe LFM2.5-350M (243 MB)</p>
         </div>
 
         <div class="chat-messages" id="chat-messages"></div>
@@ -326,15 +328,18 @@
 
     <footer>
         <a href="https://h3manth.com">Hemanth HM</a> · <a href="/ai/">All AI experiments</a> · <a
-            href="https://ai.google.dev/edge/mediapipe/solutions/genai/llm_inference">MediaPipe</a>
+            href="/ai/browser-llm-fit/">browser-llm-fit</a>
     </footer>
 
     <script type="module">
+        const TRANSFORMERS_ESM = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4/+esm';
         const MEDIAPIPE_ESM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-genai/+esm';
         const MEDIAPIPE_WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-genai@latest/wasm';
+        const LFM25_350M_REPO = 'onnx-community/LFM2.5-350M-ONNX';
+        const BONSAI_17B_REPO = 'onnx-community/Bonsai-1.7B-ONNX';
         const GEMMA4_E2B_URL =
             'https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-web.task';
-        const SYSTEM_PROMPT = 'You are a concise, helpful assistant running locally in the user\'s browser.';
+        const SYSTEM_PROMPT = "You are a concise, helpful assistant running locally in the user's browser.";
 
         const modelSelect = document.getElementById('model-select');
         const chatInput = document.getElementById('chat-input');
@@ -345,9 +350,11 @@
         const progressBar = document.getElementById('progress-bar');
         const modelInfo = document.getElementById('model-info');
 
-        let activeBackend = null; // 'chrome-ai' | 'gemma4-e2b'
+        let activeBackend = null; // 'chrome-ai' | 'lfm25-350m' | 'bonsai-1.7b' | 'gemma4-e2b'
         let activeLabel = '';
         let builtinSession = null;
+        let tfGenerator = null;
+        let tfModCache = null;
         let llmInference = null;
         let filesetCache = null;
         let history = [];
@@ -374,6 +381,10 @@
             if (builtinSession) {
                 try { builtinSession.destroy?.(); } catch {}
                 builtinSession = null;
+            }
+            if (tfGenerator) {
+                try { await tfGenerator.dispose?.(); } catch {}
+                tfGenerator = null;
             }
             if (llmInference) {
                 try { llmInference.close?.(); } catch {}
@@ -407,13 +418,27 @@
             return null;
         }
 
+        async function detectWebGpu() {
+            if (!('gpu' in navigator)) return { supported: false, hasF16: false };
+            try {
+                const adapter = await navigator.gpu.requestAdapter();
+                if (!adapter) return { supported: false, hasF16: false };
+                return { supported: true, hasF16: Boolean(adapter.features && adapter.features.has('shader-f16')) };
+            } catch {
+                return { supported: false, hasF16: false };
+            }
+        }
+
         function stripThinkingAndTokens(raw) {
             if (!raw) return '';
             return raw
                 .replace(/<\|thought>[\s\S]*?<thought\|>/g, '')
                 .replace(/<\|thought>[\s\S]*$/g, '')
+                .replace(/<think>[\s\S]*?<\/think>/g, '')
+                .replace(/<think>[\s\S]*$/g, '')
                 .replace(/<turn\|>/g, '')
                 .replace(/<\|turn>\s*model\s*/g, '')
+                .replace(/<\|im_end\|>/g, '')
                 .trim();
         }
 
@@ -426,6 +451,37 @@
             }
             out += `<|turn>user\n${userText}<turn|>\n<|turn>model\n<|thought>\n<thought|>`;
             return out;
+        }
+
+        function buildMessages(userText) {
+            const turns = history.slice(-6);
+            const messages = [{ role: 'system', content: SYSTEM_PROMPT }];
+            for (const t of turns) {
+                messages.push({ role: t.role === 'user' ? 'user' : 'assistant', content: t.text });
+            }
+            messages.push({ role: 'user', content: userText });
+            return messages;
+        }
+
+        async function getTransformers() {
+            if (!tfModCache) {
+                tfModCache = await import(/* @vite-ignore */ TRANSFORMERS_ESM);
+            }
+            return tfModCache;
+        }
+
+        function makeProgressCallback(label, info) {
+            const files = new Map();
+            return (evt) => {
+                if (!evt) return;
+                if (evt.status === 'progress' && evt.file) {
+                    files.set(evt.file, typeof evt.progress === 'number' ? evt.progress : 0);
+                    let sum = 0;
+                    for (const v of files.values()) sum += v;
+                    const avg = Math.min(99, Math.max(5, Math.round(sum / files.size)));
+                    setStatus('loading', `Downloading ${label}: ${avg}%`, avg, info);
+                }
+            };
         }
 
         async function loadBuiltinAi(apiMode) {
@@ -444,6 +500,58 @@
             activeBackend = 'chrome-ai';
             activeLabel = 'Gemini Nano';
             setStatus('ready', 'Gemini Nano ready (0 MB). Start chatting.', 100, 'Running via Chrome Built-in LanguageModel API');
+        }
+
+        async function loadLfm25(gen) {
+            const gpu = await detectWebGpu();
+            if (gen !== loadGeneration) return;
+            const device = gpu.supported ? 'webgpu' : 'wasm';
+            const dtype = gpu.supported && gpu.hasF16 ? 'q4f16' : 'q4';
+            const sizeHint = dtype === 'q4f16' ? '243 MB' : '280 MB';
+            const info = `${LFM25_350M_REPO} (${dtype}, ${device.toUpperCase()})`;
+            setStatus('loading', `Loading LFM2.5-350M (${sizeHint} ${device.toUpperCase()})...`, 12, info);
+
+            const { pipeline } = await getTransformers();
+            if (gen !== loadGeneration) return;
+            const pipe = await pipeline('text-generation', LFM25_350M_REPO, {
+                device,
+                dtype,
+                progress_callback: makeProgressCallback('LFM2.5-350M', info),
+            });
+            if (gen !== loadGeneration) {
+                try { await pipe.dispose?.(); } catch {}
+                return;
+            }
+            tfGenerator = pipe;
+            activeBackend = 'lfm25-350m';
+            activeLabel = `LFM2.5-350M (${device.toUpperCase()})`;
+            setStatus('ready', `LFM2.5-350M ready (${device.toUpperCase()}). Start chatting.`, 100, info);
+        }
+
+        async function loadBonsai17B(gen) {
+            const gpu = await detectWebGpu();
+            if (gen !== loadGeneration) return;
+            if (!gpu.supported) {
+                throw new Error('Bonsai 1.7B 1-bit requires WebGPU. Pick LFM2.5-350M for CPU/WASM fallback.');
+            }
+            const info = `${BONSAI_17B_REPO} (q1 1-bit, WebGPU)`;
+            setStatus('loading', 'Loading Bonsai 1.7B 1-bit (277 MB WebGPU)...', 12, info);
+
+            const { pipeline } = await getTransformers();
+            if (gen !== loadGeneration) return;
+            const pipe = await pipeline('text-generation', BONSAI_17B_REPO, {
+                device: 'webgpu',
+                dtype: 'q1',
+                progress_callback: makeProgressCallback('Bonsai 1.7B', info),
+            });
+            if (gen !== loadGeneration) {
+                try { await pipe.dispose?.(); } catch {}
+                return;
+            }
+            tfGenerator = pipe;
+            activeBackend = 'bonsai-1.7b';
+            activeLabel = 'Bonsai 1.7B 1-bit';
+            setStatus('ready', 'Bonsai 1.7B 1-bit ready. Start chatting.', 100, info);
         }
 
         async function loadGemma4E2B(gen) {
@@ -482,7 +590,7 @@
 
             try {
                 if (mode === 'auto') {
-                    setStatus('loading', 'Detecting Chrome Gemini Nano...', 10, 'Falls back to Gemma 4 E2B WebGPU if unavailable');
+                    setStatus('loading', 'Detecting Chrome Gemini Nano...', 10, 'Falls back to LFM2.5-350M (243 MB mobile-safe) if unavailable');
                     const apiMode = await detectBuiltinAi();
                     if (gen !== loadGeneration) return;
                     if (apiMode) {
@@ -492,19 +600,24 @@
                             chatInput.focus();
                             return;
                         } catch (err) {
-                            console.warn('Gemini Nano init failed, falling back to Gemma 4 E2B:', err);
+                            console.warn('Gemini Nano init failed, falling back to LFM2.5-350M:', err);
                         }
                     }
+                    await loadLfm25(gen);
+                } else if (mode === 'lfm25-350m') {
+                    await loadLfm25(gen);
+                } else if (mode === 'bonsai-1.7b') {
+                    await loadBonsai17B(gen);
+                } else {
+                    await loadGemma4E2B(gen);
                 }
-
-                await loadGemma4E2B(gen);
                 if (gen !== loadGeneration) return;
                 setInputsEnabled(true);
                 chatInput.focus();
             } catch (error) {
                 if (gen !== loadGeneration) return;
                 console.error('Error initializing LLM:', error);
-                setStatus('error', `Error: ${error.message || 'WebGPU required.'}`, 0, 'Enable Chrome Built-in AI or use a WebGPU browser.');
+                setStatus('error', `Error: ${error.message || 'Model failed to load.'}`, 0, 'Try LFM2.5-350M for broad mobile & CPU support.');
             } finally {
                 if (gen === loadGeneration) {
                     modelSelect.disabled = false;
@@ -557,6 +670,34 @@
                         rawReply = latest;
                     } else {
                         rawReply = await builtinSession.prompt(message);
+                    }
+                } else if ((activeBackend === 'lfm25-350m' || activeBackend === 'bonsai-1.7b') && tfGenerator) {
+                    const { TextStreamer } = await getTransformers();
+                    const messages = buildMessages(message);
+                    let accum = '';
+                    const streamer = new TextStreamer(tfGenerator.tokenizer, {
+                        skip_prompt: true,
+                        skip_special_tokens: true,
+                        callback_function: (text) => {
+                            accum += text;
+                            const cleaned = stripThinkingAndTokens(accum);
+                            if (cleaned) {
+                                assistantMsg.textContent = cleaned;
+                                scrollToBottom();
+                            }
+                        },
+                    });
+                    const output = await tfGenerator(messages, {
+                        max_new_tokens: 384,
+                        do_sample: true,
+                        temperature: 0.7,
+                        streamer,
+                    });
+                    const last = output?.[0]?.generated_text;
+                    if (Array.isArray(last)) {
+                        rawReply = last.at(-1)?.content || accum;
+                    } else {
+                        rawReply = accum || (typeof last === 'string' ? last : '');
                     }
                 } else if (llmInference) {
                     const prompt = buildGemma4Prompt(message);

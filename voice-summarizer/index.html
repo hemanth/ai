@@ -476,7 +476,7 @@
     </main>
 
     <footer class="footer">
-      <span>Hemanth HM · TinyASR WASM &amp; Gemini Nano / Gemma 4</span>
+      <span>Hemanth HM · TinyASR WASM &amp; Gemini Nano / LFM2.5-350M</span>
       <span><a href="/ai/">All AI experiments</a> · <a href="https://github.com/hemanth/ai">GitHub</a></span>
     </footer>
   </div>
@@ -484,17 +484,17 @@
   <script type="module">
     import { createTinyAsrClient, wordsToText } from '../_shared/tinyasr/tinyasr-client.mjs';
 
-    const MEDIAPIPE_ESM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-genai/+esm';
-    const MEDIAPIPE_WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-genai@latest/wasm';
-    const GEMMA4_E2B_URL = 'https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-web.task';
+    const TRANSFORMERS_ESM = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4/+esm';
+    const LFM25_350M_REPO = 'onnx-community/LFM2.5-350M-ONNX';
     const SUMMARY_SYSTEM_PROMPT = 'Summarize speech transcripts in 2 to 3 concise plain-text sentences. Use plain prose only with no markdown or bullet points.';
 
     const tinyAsr = createTinyAsrClient();
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-    let llmInference = null;
+    let tfGenerator = null;
+    let tfModCache = null;
     let builtinSession = null;
-    let llmBackend = null; // 'chrome-ai' | 'gemma4-e2b' | null
+    let llmBackend = null; // 'chrome-ai' | 'lfm25-350m' | null
     let llmLabel = '';
     let llmReadyPromise = null;
     let asrReadyState = false;
@@ -601,22 +601,57 @@
       return raw
         .replace(/<\|thought>[\s\S]*?<thought\|>/g, '')
         .replace(/<\|thought>[\s\S]*$/g, '')
+        .replace(/<think>[\s\S]*?<\/think>/g, '')
+        .replace(/<think>[\s\S]*$/g, '')
         .replace(/<turn\|>/g, '')
         .replace(/<\|turn>\s*model\s*/g, '')
+        .replace(/<\|im_end\|>/g, '')
         .trim();
     }
 
-    async function loadGemma4E2B() {
-      const { FilesetResolver, LlmInference } = await import(/* @vite-ignore */ MEDIAPIPE_ESM);
-      const genai = await FilesetResolver.forGenAiTasks(MEDIAPIPE_WASM);
-      llmInference = await LlmInference.createFromOptions(genai, {
-        baseOptions: { modelAssetPath: GEMMA4_E2B_URL },
-        maxTokens: 1024,
-        topK: 40,
-        temperature: 0.5,
+    async function detectWebGpu() {
+      if (!('gpu' in navigator)) return { supported: false, hasF16: false };
+      try {
+        const adapter = await navigator.gpu.requestAdapter();
+        if (!adapter) return { supported: false, hasF16: false };
+        return { supported: true, hasF16: Boolean(adapter.features && adapter.features.has('shader-f16')) };
+      } catch {
+        return { supported: false, hasF16: false };
+      }
+    }
+
+    async function getTransformers() {
+      if (!tfModCache) {
+        tfModCache = await import(/* @vite-ignore */ TRANSFORMERS_ESM);
+      }
+      return tfModCache;
+    }
+
+    async function loadLfm25() {
+      const gpu = await detectWebGpu();
+      const device = gpu.supported ? 'webgpu' : 'wasm';
+      const dtype = gpu.supported && gpu.hasF16 ? 'q4f16' : 'q4';
+      const sizeHint = dtype === 'q4f16' ? '243 MB' : '280 MB';
+      if (asrReadyState && !isRecording) {
+        setStatus('loading', `TinyASR ready · Loading LFM2.5-350M (${sizeHint} ${device.toUpperCase()})...`, 65);
+      }
+      const { pipeline } = await getTransformers();
+      const fileProgress = new Map();
+      tfGenerator = await pipeline('text-generation', LFM25_350M_REPO, {
+        device,
+        dtype,
+        progress_callback: (evt) => {
+          if (evt?.status === 'progress' && evt.file && asrReadyState && !isRecording) {
+            fileProgress.set(evt.file, typeof evt.progress === 'number' ? evt.progress : 0);
+            let sum = 0;
+            for (const v of fileProgress.values()) sum += v;
+            const avg = Math.min(99, Math.max(5, Math.round(sum / fileProgress.size)));
+            setStatus('loading', `TinyASR ready · Loading LFM2.5-350M (${avg}%)...`, 50 + avg * 0.45);
+          }
+        },
       });
-      llmBackend = 'gemma4-e2b';
-      llmLabel = 'Gemma 4 E2B';
+      llmBackend = 'lfm25-350m';
+      llmLabel = `LFM2.5-350M`;
     }
 
     async function loadSummaryLlm() {
@@ -638,13 +673,10 @@
           llmLabel = 'Gemini Nano';
           return true;
         } catch (err) {
-          console.warn('Gemini Nano init failed, falling back to Gemma 4 E2B:', err);
+          console.warn('Gemini Nano init failed, falling back to LFM2.5-350M:', err);
         }
       }
-      if (asrReadyState && !isRecording) {
-        setStatus('loading', 'TinyASR ready · Loading Gemma 4 E2B...', 65);
-      }
-      await loadGemma4E2B();
+      await loadLfm25();
       return true;
     }
 
@@ -830,7 +862,7 @@
         transcriptionEl.classList.remove('placeholder');
         setCopyEnabled(copyTranscriptionBtn, true);
         if (!llmBackend && llmReadyPromise) {
-          setStatus('loading', 'Waiting for Gemma 4 E2B...', null);
+          setStatus('loading', 'Waiting for summary model...', null);
           summaryEl.classList.remove('placeholder');
           summaryEl.innerHTML = '<div class="skeleton" aria-label="Loading summary model"><span></span><span></span><span></span></div>';
           await llmReadyPromise;
@@ -913,27 +945,30 @@
             finalSummary = stripThinkingAndTokens(await builtinSession.prompt(text));
           }
           summaryEl.textContent = finalSummary;
-        } else if (llmInference) {
-          const prompt = `<|turn>system\n${SUMMARY_SYSTEM_PROMPT}<turn|>\n<|turn>user\n${text}<turn|>\n<|turn>model\n<|thought>\n<thought|>`;
+        } else if (tfGenerator) {
+          const { TextStreamer } = await getTransformers();
+          const messages = [
+            { role: 'system', content: SUMMARY_SYSTEM_PROMPT },
+            { role: 'user', content: text },
+          ];
           let accum = '';
-          await new Promise((resolve, reject) => {
-            try {
-              const maybePromise = llmInference.generateResponse(prompt, (partialResult, done) => {
-                if (typeof partialResult === 'string') {
-                  accum += partialResult;
-                  const cleaned = stripThinkingAndTokens(accum);
-                  if (cleaned) summaryEl.textContent = cleaned;
-                }
-                if (done) resolve();
-              });
-              if (maybePromise && typeof maybePromise.then === 'function') {
-                maybePromise.then(resolve, reject);
-              }
-            } catch (err) {
-              reject(err);
-            }
+          const streamer = new TextStreamer(tfGenerator.tokenizer, {
+            skip_prompt: true,
+            skip_special_tokens: true,
+            callback_function: (chunk) => {
+              accum += chunk;
+              const cleaned = stripThinkingAndTokens(accum);
+              if (cleaned) summaryEl.textContent = cleaned;
+            },
           });
-          finalSummary = stripThinkingAndTokens(accum);
+          const output = await tfGenerator(messages, {
+            max_new_tokens: 180,
+            do_sample: false,
+            streamer,
+          });
+          const last = output?.[0]?.generated_text;
+          const raw = Array.isArray(last) ? (last.at(-1)?.content || accum) : (accum || (typeof last === 'string' ? last : ''));
+          finalSummary = stripThinkingAndTokens(raw);
           summaryEl.textContent = finalSummary;
         }
         hasSummary = Boolean(finalSummary.trim());
