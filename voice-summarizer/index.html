@@ -424,7 +424,7 @@
     <main>
       <section class="panel" aria-label="Recorder controls">
         <div class="status-strip loading" id="status-banner" role="status" aria-live="polite">
-          <span id="status-text">Loading TinyASR WASM and Gemma model...</span>
+          <span id="status-text">Loading TinyASR WASM and on-device LLM...</span>
           <div class="status-track">
             <div class="status-bar" id="progress-bar"></div>
           </div>
@@ -476,19 +476,28 @@
     </main>
 
     <footer class="footer">
-      <span>Hemanth HM · TinyASR WASM &amp; MediaPipe Gemma</span>
+      <span>Hemanth HM · TinyASR WASM &amp; Gemini Nano / Gemma 4</span>
       <span><a href="/ai/">All AI experiments</a> · <a href="https://github.com/hemanth/ai">GitHub</a></span>
     </footer>
   </div>
 
   <script type="module">
-    import { FilesetResolver, LlmInference } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-genai/+esm';
     import { createTinyAsrClient, wordsToText } from '../_shared/tinyasr/tinyasr-client.mjs';
+
+    const MEDIAPIPE_ESM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-genai/+esm';
+    const MEDIAPIPE_WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-genai@latest/wasm';
+    const GEMMA4_E2B_URL = 'https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-web.task';
+    const SUMMARY_SYSTEM_PROMPT = 'Summarize speech transcripts in 2 to 3 concise plain-text sentences. Use plain prose only with no markdown or bullet points.';
 
     const tinyAsr = createTinyAsrClient();
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
     let llmInference = null;
+    let builtinSession = null;
+    let llmBackend = null; // 'chrome-ai' | 'gemma4-e2b' | null
+    let llmLabel = '';
+    let llmReadyPromise = null;
+    let asrReadyState = false;
     let recognition = null;
     let usingFallback = false;
     let isRecording = false;
@@ -563,51 +572,136 @@
       setCopyEnabled(copyTranscriptionBtn, hasTranscription);
     }
 
-    async function initializeEngines() {
-      setStatus('loading', 'Loading TinyASR WASM and Gemma model...', 15);
+    async function detectBuiltinAi() {
+      try {
+        if (typeof LanguageModel !== 'undefined' && typeof LanguageModel.availability === 'function') {
+          const status = await LanguageModel.availability({
+            expectedInputs: [{ type: 'text', languages: ['en'] }],
+            expectedOutputs: [{ type: 'text', languages: ['en'] }],
+          });
+          if (status === 'available' || status === 'readily') return 'global';
+        }
+        if (window.ai?.languageModel) {
+          const caps =
+            typeof window.ai.languageModel.capabilities === 'function'
+              ? await window.ai.languageModel.capabilities()
+              : { available: 'readily' };
+          if (caps.available && caps.available !== 'no' && caps.available !== 'after-download') {
+            return 'window.ai';
+          }
+        }
+      } catch {
+        // Built-in AI unavailable in this browser
+      }
+      return null;
+    }
 
-      const llmPromise = (async () => {
-        const genai = await FilesetResolver.forGenAiTasks(
-          'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-genai@latest/wasm'
-        );
-        llmInference = await LlmInference.createFromOptions(genai, {
-          baseOptions: {
-            modelAssetPath: '/ai/llm-inference/gemma3-270m-it-q8-web.task'
-          },
-          maxTokens: 256,
-          topK: 20,
-          temperature: 0.5,
-          randomSeed: Date.now()
-        });
-      })();
+    function stripThinkingAndTokens(raw) {
+      if (!raw) return '';
+      return raw
+        .replace(/<\|thought>[\s\S]*?<thought\|>/g, '')
+        .replace(/<\|thought>[\s\S]*$/g, '')
+        .replace(/<turn\|>/g, '')
+        .replace(/<\|turn>\s*model\s*/g, '')
+        .trim();
+    }
+
+    async function loadGemma4E2B() {
+      const { FilesetResolver, LlmInference } = await import(/* @vite-ignore */ MEDIAPIPE_ESM);
+      const genai = await FilesetResolver.forGenAiTasks(MEDIAPIPE_WASM);
+      llmInference = await LlmInference.createFromOptions(genai, {
+        baseOptions: { modelAssetPath: GEMMA4_E2B_URL },
+        maxTokens: 1024,
+        topK: 40,
+        temperature: 0.5,
+      });
+      llmBackend = 'gemma4-e2b';
+      llmLabel = 'Gemma 4 E2B';
+    }
+
+    async function loadSummaryLlm() {
+      const apiMode = await detectBuiltinAi();
+      if (apiMode) {
+        try {
+          if (apiMode === 'global') {
+            builtinSession = await LanguageModel.create({
+              systemPrompt: SUMMARY_SYSTEM_PROMPT,
+              expectedInputs: [{ type: 'text', languages: ['en'] }],
+              expectedOutputs: [{ type: 'text', languages: ['en'] }],
+            });
+          } else {
+            builtinSession = await window.ai.languageModel.create({
+              systemPrompt: SUMMARY_SYSTEM_PROMPT,
+            });
+          }
+          llmBackend = 'chrome-ai';
+          llmLabel = 'Gemini Nano';
+          return true;
+        } catch (err) {
+          console.warn('Gemini Nano init failed, falling back to Gemma 4 E2B:', err);
+        }
+      }
+      if (asrReadyState && !isRecording) {
+        setStatus('loading', 'TinyASR ready · Loading Gemma 4 E2B...', 65);
+      }
+      await loadGemma4E2B();
+      return true;
+    }
+
+    function refreshReadyStatus() {
+      if (isRecording) return;
+      if (asrReadyState && llmBackend) {
+        setStatus('ready', `Ready · TinyASR + ${llmLabel}`, 100);
+      } else if (usingFallback && llmBackend) {
+        setStatus('ready', `Ready · Web Speech + ${llmLabel}`, 100);
+      } else if (asrReadyState) {
+        setStatus('loading', 'TinyASR ready · Loading Gemma 4 E2B...', 65);
+      }
+    }
+
+    async function initializeEngines() {
+      setStatus('loading', 'Loading TinyASR WASM and on-device LLM...', 15);
 
       const asrPromise = tinyAsr.init(({ file, progress, cached }) => {
-        if (!cached && progress < 100) {
+        if (!cached && progress < 100 && !asrReadyState) {
           setStatus('loading', `Downloading ${file}: ${progress}%`, 15 + progress * 0.4);
         }
+      }).then(() => {
+        asrReadyState = true;
+        recordBtn.disabled = false;
+        refreshReadyStatus();
+      }).catch((err) => {
+        console.warn('TinyASR init failed:', err);
+        if (SpeechRecognition) {
+          usingFallback = true;
+          recordBtn.disabled = false;
+          setStatus('ready', 'Ready (Web Speech fallback).', 100);
+        }
+        throw err;
       });
 
-      const [asrRes, llmRes] = await Promise.allSettled([asrPromise, llmPromise]);
-      if (asrRes.status === 'rejected') {
-        console.warn('TinyASR init failed:', asrRes.reason);
-      }
-      if (llmRes.status === 'rejected') {
-        console.warn('Gemma LLM init failed:', llmRes.reason);
-      }
+      llmReadyPromise = loadSummaryLlm()
+        .then(() => {
+          refreshReadyStatus();
+          return true;
+        })
+        .catch((err) => {
+          console.warn('Summary LLM init failed:', err);
+          if (asrReadyState && !isRecording) {
+            setStatus('ready', 'TinyASR ready offline. Summary model unavailable on this device.', 100);
+          }
+          return false;
+        });
 
-      if (asrRes.status === 'fulfilled' && llmRes.status === 'fulfilled') {
-        setStatus('ready', 'Ready. Pick a language and start recording.', 100);
-        recordBtn.disabled = false;
-      } else if (asrRes.status === 'fulfilled') {
-        setStatus('ready', 'TinyASR ready offline. Summary model unavailable on this device.', 100);
-        recordBtn.disabled = false;
-      } else if (SpeechRecognition && llmRes.status === 'fulfilled') {
-        usingFallback = true;
-        setStatus('ready', 'Ready (Web Speech fallback).', 100);
-        recordBtn.disabled = false;
-      } else {
-        const errMsg = asrRes.reason?.message || llmRes.reason?.message || 'Initialization failed';
-        setStatus('error', `Error: ${errMsg}`, 0);
+      const [asrRes] = await Promise.allSettled([asrPromise]);
+      if (asrRes.status === 'rejected' && !SpeechRecognition) {
+        const llmOk = await llmReadyPromise;
+        if (!llmOk) {
+          const errMsg = asrRes.reason?.message || 'Initialization failed';
+          setStatus('error', `Error: ${errMsg}`, 0);
+        } else {
+          setStatus('error', `Error: ${asrRes.reason?.message || 'TinyASR failed to load'}`, 0);
+        }
       }
     }
 
@@ -735,7 +829,13 @@
         hasTranscription = true;
         transcriptionEl.classList.remove('placeholder');
         setCopyEnabled(copyTranscriptionBtn, true);
-        if (llmInference) {
+        if (!llmBackend && llmReadyPromise) {
+          setStatus('loading', 'Waiting for Gemma 4 E2B...', null);
+          summaryEl.classList.remove('placeholder');
+          summaryEl.innerHTML = '<div class="skeleton" aria-label="Loading summary model"><span></span><span></span><span></span></div>';
+          await llmReadyPromise;
+        }
+        if (llmBackend) {
           generateSummary(fullTranscript.trim());
         } else {
           summaryEl.textContent = 'Summary model unavailable on this device.';
@@ -794,25 +894,51 @@
       setCopyEnabled(copySummaryBtn, false);
       summaryEl.classList.remove('placeholder');
       summaryEl.innerHTML = '<div class="skeleton" aria-label="Generating summary"><span></span><span></span><span></span></div>';
-      setStatus('loading', 'Generating summary...', null);
-
-      const prompt = `<start_of_turn>user
-Summarize the following text in 2-3 concise sentences:
-
-${text}<end_of_turn>
-<start_of_turn>model
-`;
+      setStatus('loading', `Generating summary (${llmLabel})...`, null);
 
       try {
-        let summary = '';
-        await llmInference.generateResponse(prompt, (partialResult) => {
-          const cleaned = partialResult.replace(/<end_of_turn>/g, '').replace(/<start_of_turn>/g, '');
-          summary += cleaned;
-          summaryEl.textContent = summary;
-        });
-        hasSummary = Boolean(summary.trim());
+        let finalSummary = '';
+        if (llmBackend === 'chrome-ai' && builtinSession) {
+          if (typeof builtinSession.promptStreaming === 'function') {
+            const stream = builtinSession.promptStreaming(text);
+            let latest = '';
+            for await (const chunk of stream) {
+              if (latest && chunk.startsWith(latest)) latest = chunk;
+              else latest += chunk;
+              const cleaned = stripThinkingAndTokens(latest);
+              if (cleaned) summaryEl.textContent = cleaned;
+            }
+            finalSummary = stripThinkingAndTokens(latest);
+          } else {
+            finalSummary = stripThinkingAndTokens(await builtinSession.prompt(text));
+          }
+          summaryEl.textContent = finalSummary;
+        } else if (llmInference) {
+          const prompt = `<|turn>system\n${SUMMARY_SYSTEM_PROMPT}<turn|>\n<|turn>user\n${text}<turn|>\n<|turn>model\n<|thought>\n<thought|>`;
+          let accum = '';
+          await new Promise((resolve, reject) => {
+            try {
+              const maybePromise = llmInference.generateResponse(prompt, (partialResult, done) => {
+                if (typeof partialResult === 'string') {
+                  accum += partialResult;
+                  const cleaned = stripThinkingAndTokens(accum);
+                  if (cleaned) summaryEl.textContent = cleaned;
+                }
+                if (done) resolve();
+              });
+              if (maybePromise && typeof maybePromise.then === 'function') {
+                maybePromise.then(resolve, reject);
+              }
+            } catch (err) {
+              reject(err);
+            }
+          });
+          finalSummary = stripThinkingAndTokens(accum);
+          summaryEl.textContent = finalSummary;
+        }
+        hasSummary = Boolean(finalSummary.trim());
         setCopyEnabled(copySummaryBtn, hasSummary);
-        setStatus('ready', 'Done.', 100);
+        setStatus('ready', `Ready · TinyASR + ${llmLabel}`, 100);
       } catch (error) {
         console.error('Error generating summary:', error);
         summaryEl.textContent = 'Error generating summary. Please try again.';
