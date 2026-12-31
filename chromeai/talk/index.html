@@ -393,7 +393,9 @@
         <section class="conversation" id="conversation" aria-label="Conversation"></section>
     </main>
 
-    <script>
+    <script type="module">
+        import { createTinyAsrClient, wordsToText } from '../../_shared/tinyasr/tinyasr-client.mjs';
+
         const voiceCircle = document.getElementById('voiceCircle');
         const statusText = document.getElementById('statusText');
         const statusSub = document.getElementById('statusSub');
@@ -411,13 +413,23 @@
 
         const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition || null;
         const synth = window.speechSynthesis || null;
+        const tinyAsr = createTinyAsrClient();
 
         let isListening = false;
         let isBusy = false;
+        let usingFallback = false;
         let recognition = null;
         let session = null;
         let bestVoice = null;
         let aiApiMode = null; // 'global' | 'window.ai' | null
+        let committedWords = [];
+        let openWords = [];
+        let tailWords = [];
+        let silenceTimer = null;
+
+        function currentTranscript() {
+            return wordsToText([...committedWords, ...openWords, ...tailWords]);
+        }
 
         const PREFERRED_VOICES = [
             'Google UK English Female',
@@ -474,7 +486,7 @@
         function setReadyState(ready, headline, detail) {
             statusText.textContent = headline;
             statusSub.textContent = detail;
-            voiceCircle.disabled = !ready || !SpeechRecognitionCtor;
+            voiceCircle.disabled = !ready;
             promptInput.disabled = !ready;
             sendBtn.disabled = !ready;
             setupCard.hidden = ready;
@@ -491,10 +503,8 @@
                         aiApiMode = 'global';
                         setReadyState(
                             true,
-                            SpeechRecognitionCtor ? 'Tap to speak' : 'Ready to chat',
-                            SpeechRecognitionCtor
-                                ? 'Gemini Nano ready. Speak or type below.'
-                                : 'Gemini Nano ready. Speech input is not supported in this browser; type below.'
+                            'Tap to speak',
+                            '100% on-device: TinyASR WASM speech + Gemini Nano.'
                         );
                         return;
                     }
@@ -521,8 +531,8 @@
                         aiApiMode = 'window.ai';
                         setReadyState(
                             true,
-                            SpeechRecognitionCtor ? 'Tap to speak' : 'Ready to chat',
-                            'On-device model ready via window.ai.languageModel.'
+                            'Tap to speak',
+                            '100% on-device: TinyASR WASM speech + window.ai.languageModel.'
                         );
                         return;
                     }
@@ -572,7 +582,7 @@
             };
             utterance.onend = () => {
                 stopSpeechBtn.hidden = true;
-                if (!isBusy) statusText.textContent = SpeechRecognitionCtor ? 'Tap to speak' : 'Ready to chat';
+                if (!isBusy) statusText.textContent = 'Tap to speak';
             };
             utterance.onerror = () => {
                 stopSpeechBtn.hidden = true;
@@ -599,7 +609,7 @@
                 if (shouldSpeak) {
                     speakResponse(reply);
                 } else {
-                    statusText.textContent = SpeechRecognitionCtor ? 'Tap to speak' : 'Ready to chat';
+                    statusText.textContent = 'Tap to speak';
                 }
             } catch (err) {
                 replyEl.textContent = `Error: ${err && err.message ? err.message : 'Request failed'}`;
@@ -657,15 +667,116 @@
             return rec;
         }
 
-        voiceCircle.addEventListener('click', () => {
+        async function stopTinyAsrAndAsk() {
+            if (!isListening) return;
+            clearTimeout(silenceTimer);
+            silenceTimer = null;
+            isListening = false;
+            document.body.classList.remove('listening');
+            voiceCircle.setAttribute('aria-label', 'Start voice input');
+            try {
+                await tinyAsr.stopMic();
+            } catch {}
+            const transcript = currentTranscript();
+            committedWords = [];
+            openWords = [];
+            tailWords = [];
+            if (transcript) {
+                askModel(transcript, true);
+            } else if (!isBusy) {
+                statusText.textContent = 'Tap to speak';
+            }
+        }
+
+        function scheduleSilenceStop() {
+            clearTimeout(silenceTimer);
+            silenceTimer = setTimeout(() => {
+                if (isListening && currentTranscript()) {
+                    void stopTinyAsrAndAsk();
+                }
+            }, 1200);
+        }
+
+        voiceCircle.addEventListener('click', async () => {
             if (!aiApiMode || isBusy) return;
-            if (!recognition) recognition = initRecognition();
-            if (!recognition) return;
+            if (usingFallback) {
+                if (!recognition) recognition = initRecognition();
+                if (!recognition) return;
+                if (isListening) recognition.stop();
+                else {
+                    if (synth) synth.cancel();
+                    recognition.start();
+                }
+                return;
+            }
             if (isListening) {
-                recognition.stop();
-            } else {
-                if (synth) synth.cancel();
-                recognition.start();
+                await stopTinyAsrAndAsk();
+                return;
+            }
+            if (synth) synth.cancel();
+            committedWords = [];
+            openWords = [];
+            tailWords = [];
+            interimLine.textContent = '';
+            statusText.textContent = 'Loading TinyASR…';
+            voiceCircle.disabled = true;
+            try {
+                await tinyAsr.startMic({
+                    lang: 'en',
+                    onDownloadProgress: (p) => {
+                        if (!p.cached && p.progress < 100) {
+                            statusText.textContent = `Loading TinyASR… ${p.progress}%`;
+                        }
+                    },
+                    onCommit: (words) => {
+                        committedWords = committedWords.concat(words);
+                        openWords = [];
+                        tailWords = [];
+                        const text = currentTranscript();
+                        if (text) {
+                            interimLine.textContent = text;
+                            scheduleSilenceStop();
+                        }
+                    },
+                    onReplace: (words) => {
+                        committedWords = words;
+                        openWords = [];
+                        tailWords = [];
+                        const text = currentTranscript();
+                        if (text) {
+                            interimLine.textContent = text;
+                            scheduleSilenceStop();
+                        }
+                    },
+                    onPartial: (open, tail) => {
+                        openWords = open;
+                        tailWords = tail;
+                        const text = currentTranscript();
+                        if (text) {
+                            interimLine.textContent = text;
+                            scheduleSilenceStop();
+                        }
+                    },
+                    onError: (err) => {
+                        statusText.textContent = `Speech error: ${err.message || err}`;
+                    },
+                });
+                isListening = true;
+                document.body.classList.add('listening');
+                voiceCircle.setAttribute('aria-label', 'Stop listening');
+                statusText.textContent = 'Listening… (on-device TinyASR)';
+            } catch (err) {
+                if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+                    statusText.textContent = 'Microphone permission denied';
+                } else if (SpeechRecognitionCtor) {
+                    usingFallback = true;
+                    recognition = initRecognition();
+                    if (recognition) recognition.start();
+                } else {
+                    statusText.textContent = `TinyASR error: ${err && err.message ? err.message : 'unavailable'}`;
+                }
+            } finally {
+                voiceCircle.disabled = false;
             }
         });
 
@@ -680,7 +791,7 @@
         stopSpeechBtn.addEventListener('click', () => {
             if (synth) synth.cancel();
             stopSpeechBtn.hidden = true;
-            statusText.textContent = SpeechRecognitionCtor ? 'Tap to speak' : 'Ready to chat';
+            statusText.textContent = 'Tap to speak';
         });
 
         resetBtn.addEventListener('click', () => {

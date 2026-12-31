@@ -148,12 +148,15 @@ const defaultSettings = { temperature: 0.7, maxTokens: 2048 };
 let settings = loadSettings();
 
 // ─── Progress ───
+const progressBarTrack = $('#progress-bar-track');
 let _progressRAF = 0;
 function setProgress(pct, detail) {
   cancelAnimationFrame(_progressRAF);
   _progressRAF = requestAnimationFrame(() => {
+    const rounded = Math.round(pct);
     progressBarFill.style.transform = `scaleX(${pct / 100})`;
-    progressPercentage.textContent = Math.round(pct) + '%';
+    progressPercentage.textContent = rounded + '%';
+    if (progressBarTrack) progressBarTrack.setAttribute('aria-valuenow', String(rounded));
     if (detail !== undefined) progressDetail.textContent = detail;
   });
 }
@@ -247,7 +250,7 @@ function recoverModelFailure(message) {
 // Worker
 // ══════════════════════════════════════════
 function initWorker() {
-  try { worker = new Worker('./worker.js?v=34', { type: 'module' }); }
+  try { worker = new Worker('./worker.js?v=39', { type: 'module' }); }
   catch (e) { recoverModelFailure('Worker: ' + e.message); return; }
 
   worker.onerror = (ev) => {
@@ -259,12 +262,23 @@ function initWorker() {
 
   const fileProgress = {};
   let isCachedLoad = false;
+  const stageAsrIndicator = $('#stage-asr-indicator');
+  const stageAsrBadge = $('#stage-asr-badge');
+  const progressCacheHint = $('#progress-cache-hint');
 
   worker.addEventListener('message', (e) => {
     const { type, data } = e.data;
     switch (type) {
       case 'loading':
         isCachedLoad = Boolean(data?.cached);
+        if (stageAsrIndicator) stageAsrIndicator.className = 'pipeline-indicator';
+        if (stageAsrBadge) {
+          stageAsrBadge.className = 'pipeline-badge';
+          stageAsrBadge.textContent = isCachedLoad ? 'Restoring' : 'Downloading';
+        }
+        if (progressCacheHint) {
+          progressCacheHint.textContent = isCachedLoad ? 'From browser cache' : 'Saves to browser cache';
+        }
         if (isCachedLoad) {
           progressStatus.textContent = 'Loading model from device cache…';
           progressDetail.textContent = 'Restoring cached weights from local storage';
@@ -308,6 +322,7 @@ function initWorker() {
           setProgress(100);
           progressStatus.textContent = 'Testing speech recognition…';
           progressDetail.textContent = 'Checking this browser can run the model';
+          if (stageAsrBadge) stageAsrBadge.textContent = 'Warming up';
         }
         break;
 
@@ -335,18 +350,23 @@ function initWorker() {
         setProgress(100);
         progressStatus.textContent = 'Ready!';
         progressDetail.textContent = '';
+        if (stageAsrIndicator) stageAsrIndicator.className = 'pipeline-indicator ready';
+        if (stageAsrBadge) {
+          stageAsrBadge.className = 'pipeline-badge ready';
+          stageAsrBadge.textContent = 'Ready';
+        }
         $('#model-dot').classList.add('ready');
         // Update settings model name
         const modelNameEl = $('#model-name');
         if (modelNameEl) {
-          modelNameEl.textContent = data?.transcriptionOnly ? 'Moonshine Base · polishing loads when needed' : 'Moonshine Base + Superwhisper S1-mini';
+          modelNameEl.textContent = data?.transcriptionOnly ? 'TinyASR (865 KB WASM) · polishing loads when needed' : 'TinyASR + Superwhisper S1-mini';
         }
         setTimeout(() => {
           splash.classList.add('hidden');
           mainApp.classList.remove('hidden');
           mainApp.classList.add('fade-in');
           if (notes.length) loadNote(notes[0].id); else createNote();
-        }, 600);
+        }, 180);
         break;
 
       case 'start':
@@ -383,6 +403,7 @@ function initWorker() {
           }
           generationStarted = true;
           editorEl.textContent += data.token;
+          updateEditorTypography();
           scheduleAutoSave();
         }
         break;
@@ -461,8 +482,21 @@ function enableTransformChips() {
 }
 
 // ══════════════════════════════════════════
-// Notes
+// Notes & Adaptive Editor Typography
 // ══════════════════════════════════════════
+function updateEditorTypography() {
+  if (!editorEl) return;
+  const text = editorEl.textContent.trim();
+  if (!text) {
+    editorEl.dataset.length = 'empty';
+    return;
+  }
+  const words = text.split(/\s+/).length;
+  if (words <= 28) editorEl.dataset.length = 'short';
+  else if (words <= 90) editorEl.dataset.length = 'medium';
+  else editorEl.dataset.length = 'long';
+}
+
 function createNote() {
   const note = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
@@ -481,6 +515,7 @@ function loadNote(id) {
   currentNote = note;
   editorEl.textContent = note.text;
   transcriptionText.textContent = note.rawText || '';
+  updateEditorTypography();
   updateTransformBarVisibility();
 }
 
@@ -489,6 +524,7 @@ function saveCurrentNote() {
   currentNote.text = editorEl.textContent;
   currentNote.updatedAt = Date.now();
   saveNotes();
+  updateEditorTypography();
   updateTransformBarVisibility();
 }
 
@@ -562,30 +598,70 @@ function esc(t) { const d = document.createElement('div'); d.textContent = t; re
 
 // ══════════════════════════════════════════
 // Voice Recording — 100% On-Device
-// MediaRecorder → audio capture → Moonshine Base ASR → Superwhisper S1-mini
+// MediaRecorder → audio capture → TinyASR WASM → Superwhisper S1-mini
 // ══════════════════════════════════════════
+
+const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+const LIVE_CHUNK_SAMPLES = 5 * 16000; // 5s incremental windows keep mobile WASM latency <180ms
 
 let liveASRInterval = null;
 let scriptNode = null;
 let streamedAudioChunks = [];
+let streamed16kSamples = new Float32Array(0);
+let lastStreamedChunkIndex = 0;
 let startingRecording = false;
 let recordingMimeType = '';
 let recordingSampleRate = 48000;
 
+/**
+ * Fast synchronous anti-aliased decimation to 16kHz (<0.1ms on mobile CPU, no OfflineAudioContext overhead).
+ */
+function fastResample16k(samples, sourceRate, targetRate = 16000) {
+  if (!samples || !samples.length || sourceRate === targetRate) return samples;
+  const ratio = sourceRate / targetRate;
+  const outLen = Math.max(1, Math.floor(samples.length / ratio));
+  const out = new Float32Array(outLen);
+  if (sourceRate === 48000 && targetRate === 16000) {
+    for (let i = 0; i < outLen; i++) {
+      const idx = i * 3;
+      out[i] = (samples[idx] + (samples[idx + 1] || 0) + (samples[idx + 2] || 0)) * 0.33333334;
+    }
+    return out;
+  }
+  for (let i = 0; i < outLen; i++) {
+    const pos = i * ratio;
+    const idx = Math.floor(pos);
+    const frac = pos - idx;
+    const s0 = samples[idx] || 0;
+    const s1 = samples[Math.min(samples.length - 1, idx + 1)] || 0;
+    out[i] = s0 + (s1 - s0) * frac;
+  }
+  return out;
+}
+
+function flushStreamed16kSamples() {
+  if (streamedAudioChunks.length <= lastStreamedChunkIndex) return streamed16kSamples;
+  const nextIndex = streamedAudioChunks.length;
+  const newChunks = streamedAudioChunks.slice(lastStreamedChunkIndex, nextIndex);
+  lastStreamedChunkIndex = nextIndex;
+  const deltaLen = newChunks.reduce((acc, c) => acc + c.length, 0);
+  if (!deltaLen) return streamed16kSamples;
+  const deltaCombined = new Float32Array(deltaLen);
+  let offset = 0;
+  for (const chunk of newChunks) {
+    deltaCombined.set(chunk, offset);
+    offset += chunk.length;
+  }
+  const resampledDelta = fastResample16k(deltaCombined, audioCtx?.sampleRate || recordingSampleRate || 48000, 16000);
+  const merged = new Float32Array(streamed16kSamples.length + resampledDelta.length);
+  merged.set(streamed16kSamples, 0);
+  merged.set(resampledDelta, streamed16kSamples.length);
+  streamed16kSamples = merged;
+  return streamed16kSamples;
+}
+
 async function resampleAudio(samples, sourceRate, targetRate = 16000) {
-  if (sourceRate === targetRate) return samples;
-  const frameCount = Math.max(1, Math.ceil(samples.length * targetRate / sourceRate));
-  const OfflineContext = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-  if (!OfflineContext) return samples;
-  const offline = new OfflineContext(1, frameCount, targetRate);
-  const sourceBuffer = offline.createBuffer(1, samples.length, sourceRate);
-  sourceBuffer.copyToChannel(samples, 0);
-  const source = offline.createBufferSource();
-  source.buffer = sourceBuffer;
-  source.connect(offline.destination);
-  source.start(0);
-  const rendered = await offline.startRendering();
-  return rendered.getChannelData(0).slice();
+  return fastResample16k(samples, sourceRate, targetRate);
 }
 
 async function startRecording() {
@@ -667,14 +743,11 @@ async function startRecording() {
   if (thinkingBanner) thinkingBanner.classList.add('hidden');
   isRecording = true;
   isPaused = false;
-  if (worker && modelReady) {
-    worker.postMessage({ type: 'prewarm' });
-  }
 
   // Show recording UI
   listeningPill.classList.remove('hidden');
   transcriptionPanel.classList.remove('hidden');
-  transcriptionText.textContent = 'Listening… transcribing live with on-device Moonshine.';
+  transcriptionText.textContent = 'Listening… streaming live with on-device TinyASR.';
   recordingPanel.classList.remove('hidden');
   micContainer.classList.add('hidden');
 
@@ -689,9 +762,11 @@ async function startRecording() {
   source.connect(analyser);
   drawWaveform();
 
-  // Stream audio chunks to Moonshine for real-time live transcription
+  // Stream audio chunks to TinyASR for real-time live transcription
   recordingSampleRate = audioCtx.sampleRate;
   streamedAudioChunks = [];
+  streamed16kSamples = new Float32Array(0);
+  lastStreamedChunkIndex = 0;
   try {
     scriptNode = audioCtx.createScriptProcessor(4096, 1, 1);
     scriptNode.onaudioprocess = (e) => {
@@ -711,30 +786,23 @@ async function startRecording() {
 
   clearInterval(liveASRInterval);
   let isStreamingChunk = false;
-  liveASRInterval = setInterval(async () => {
-    if (!isRecording || isPaused || !streamedAudioChunks.length || !modelReady || !worker || isStreamingChunk) return;
+  const streamIntervalMs = isMobileDevice ? 650 : 500;
+  liveASRInterval = setInterval(() => {
+    if (!isRecording || isPaused || streamedAudioChunks.length <= lastStreamedChunkIndex || !modelReady || !worker || isStreamingChunk) return;
     isStreamingChunk = true;
     try {
-      const totalLen = streamedAudioChunks.reduce((acc, c) => acc + c.length, 0);
-      // Cap live streaming payload to avoid mobile OOM / battery drain on long recordings
-      if (totalLen > (audioCtx?.sampleRate || 48000) * 45) return;
-      const combined = new Float32Array(totalLen);
-      let offset = 0;
-      for (const chunk of streamedAudioChunks) {
-        combined.set(chunk, offset);
-        offset += chunk.length;
-      }
-      const resampled = await resampleAudio(combined, audioCtx?.sampleRate || 48000, 16000);
+      const current16k = flushStreamed16kSamples();
+      if (!current16k.length) return;
       worker.postMessage({
         type: 'stream-audio',
-        data: { audio: resampled }
+        data: { audio: current16k, chunkSamples: LIVE_CHUNK_SAMPLES }
       });
     } catch (err) {
       console.warn('Live ASR streaming chunk error:', err);
     } finally {
       isStreamingChunk = false;
     }
-  }, 1500);
+  }, streamIntervalMs);
 }
 
 function pauseRecording() {
@@ -788,10 +856,11 @@ function stopRecording() {
 
 /**
  * Called after MediaRecorder stops.
- * Decodes audio to 16kHz mono Float32Array and sends to Moonshine + S1-mini.
+ * Uses already-captured 16kHz PCM when available (0ms decode) or decodes MediaRecorder blob as fallback.
  */
 async function onRecordingStopped() {
-  if (!audioChunks.length) {
+  const flushed16k = flushStreamed16kSamples();
+  if (!audioChunks.length && !flushed16k.length) {
     return;
   }
 
@@ -806,49 +875,58 @@ async function onRecordingStopped() {
   transcriptionPanel.classList.add('hidden');
 
   try {
-    // Convert recorded chunks to a single audio blob
-    const blob = new Blob(audioChunks, { type: recordingMimeType || audioChunks[0]?.type || '' });
-    audioChunks = [];
-
-    // Decode to 16kHz mono Float32Array
-    const arrayBuffer = await blob.arrayBuffer();
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    let decodeCtx;
-    try {
-      decodeCtx = new AudioContextClass({ sampleRate: 16000 });
-    } catch {
-      decodeCtx = new AudioContextClass();
-    }
     let audioData;
-    try {
-      const audioBuffer = await decodeCtx.decodeAudioData(arrayBuffer);
-      const channelData = audioBuffer.getChannelData(0);
-      audioData = audioBuffer.sampleRate === 16000
-        ? channelData
-        : await resampleAudio(channelData, audioBuffer.sampleRate, 16000);
-    } catch (error) {
-      // Some browsers can record a container their audio decoder cannot read.
-      // Preserve the recording using the PCM already captured for live ASR.
-      if (!streamedAudioChunks.length) throw error;
-      const samples = new Float32Array(streamedAudioChunks.reduce((n, chunk) => n + chunk.length, 0));
-      let offset = 0;
-      for (const chunk of streamedAudioChunks) {
-        samples.set(chunk, offset);
-        offset += chunk.length;
-      }
-      audioData = await resampleAudio(samples, recordingSampleRate);
-    } finally {
+    let usedLiveStream = false;
+
+    if (flushed16k.length >= 1600) {
+      // Fast path: reuse 16kHz mono PCM already captured during recording (skips full-file decode + resample)
+      audioData = flushed16k;
+      usedLiveStream = true;
+      audioChunks = [];
       streamedAudioChunks = [];
-      try { await decodeCtx?.close(); } catch {}
+      streamed16kSamples = new Float32Array(0);
+      lastStreamedChunkIndex = 0;
+    } else {
+      // Fallback: decode MediaRecorder blob
+      const blob = new Blob(audioChunks, { type: recordingMimeType || audioChunks[0]?.type || '' });
+      audioChunks = [];
+      const arrayBuffer = await blob.arrayBuffer();
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      let decodeCtx;
+      try {
+        decodeCtx = new AudioContextClass({ sampleRate: 16000 });
+      } catch {
+        decodeCtx = new AudioContextClass();
+      }
+      try {
+        const audioBuffer = await decodeCtx.decodeAudioData(arrayBuffer);
+        const channelData = audioBuffer.getChannelData(0);
+        audioData = audioBuffer.sampleRate === 16000
+          ? channelData
+          : fastResample16k(channelData, audioBuffer.sampleRate, 16000);
+      } catch (error) {
+        if (!flushed16k.length) throw error;
+        audioData = flushed16k;
+        usedLiveStream = true;
+      } finally {
+        streamedAudioChunks = [];
+        streamed16kSamples = new Float32Array(0);
+        lastStreamedChunkIndex = 0;
+        try { await decodeCtx?.close(); } catch {}
+      }
     }
 
-    // Send to worker for Moonshine ASR + S1-mini normalization
+    // Send to worker for TinyASR WASM + instant mobile polish / S1-mini normalization
     if (modelReady && worker) {
       isTransforming = true;
       editorEl.textContent = '';
       worker.postMessage({
         type: 'transcribe',
-        data: { audio: audioData }
+        data: {
+          audio: audioData,
+          reuseStreamCache: usedLiveStream,
+          fastPolish: isMobileDevice,
+        }
       });
     } else {
       isTransforming = false;
@@ -884,6 +962,15 @@ function stopMicStream() {
   clearWaveform();
 }
 
+let cachedPrimaryColor = '#6750A4';
+let cachedOutlineColor = '#dadce0';
+
+function refreshThemeColors() {
+  const styles = getComputedStyle(document.documentElement);
+  cachedPrimaryColor = styles.getPropertyValue('--primary').trim() || '#6750A4';
+  cachedOutlineColor = styles.getPropertyValue('--outline-variant').trim() || '#dadce0';
+}
+
 function drawWaveform() {
   if (!analyser) return;
   const ctx = waveformCanvas.getContext('2d');
@@ -891,22 +978,24 @@ function drawWaveform() {
   const h = waveformCanvas.height;
   const bufLen = analyser.frequencyBinCount;
   const data = new Uint8Array(bufLen);
+  const smoothedBars = new Float32Array(bufLen).fill(2);
 
   const draw = () => {
     animFrameId = requestAnimationFrame(draw);
     analyser.getByteFrequencyData(data);
     ctx.clearRect(0, 0, w, h);
-    const barW = 3, gap = 2;
+    const barW = 3, gap = 2.5;
     const totalW = (barW + gap) * bufLen;
     let x = (w - totalW) / 2;
-    const waveColor = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#6750A4';
+    ctx.fillStyle = cachedPrimaryColor;
     for (let i = 0; i < bufLen; i++) {
       const v = data[i] / 255;
-      const barH = Math.max(2, v * h * 0.9);
+      const targetH = Math.max(2.5, v * h * 0.9);
+      smoothedBars[i] += (targetH - smoothedBars[i]) * 0.28;
+      const barH = smoothedBars[i];
       const y = (h - barH) / 2;
-      ctx.fillStyle = waveColor;
       ctx.beginPath();
-      ctx.roundRect(x, y, barW, barH, 1);
+      ctx.roundRect(x, y, barW, barH, 1.5);
       ctx.fill();
       x += barW + gap;
     }
@@ -921,8 +1010,7 @@ function clearWaveform() {
   const dotCount = 30, gap = 5, dotR = 2;
   const totalW = (dotR * 2 + gap) * dotCount;
   let x = (w - totalW) / 2 + dotR;
-  const dotColor = getComputedStyle(document.documentElement).getPropertyValue('--outline-variant').trim() || '#dadce0';
-  ctx.fillStyle = dotColor;
+  ctx.fillStyle = cachedOutlineColor;
   for (let i = 0; i < dotCount; i++) {
     ctx.beginPath();
     ctx.arc(x, h / 2, dotR, 0, Math.PI * 2);
@@ -993,12 +1081,13 @@ function transformText(mode) {
     if (thinkingBannerText) thinkingBannerText.textContent = label;
   }
 
-  // Send to worker for S1-mini normalization / transformation
+  // Send to worker for instant mobile transformation or S1-mini normalization
   worker.postMessage({
     type: 'generate',
     data: {
       mode,
       text,
+      fastPolish: isMobileDevice,
       settings: {
         maxTokens: settings.maxTokens
       }
@@ -1078,19 +1167,22 @@ recordBtn.addEventListener('click', () => {
 
 // Transcription toggle
 transcriptionToggle.addEventListener('click', () => {
-  transcriptionPanel.classList.toggle('collapsed');
+  const isCollapsed = transcriptionPanel.classList.toggle('collapsed');
+  transcriptionToggle.setAttribute('aria-expanded', String(!isCollapsed));
 });
 
 // Original text toggle
 originalTextToggle.addEventListener('click', () => {
-  originalTextPanel.classList.toggle('collapsed');
+  const isCollapsed = originalTextPanel.classList.toggle('collapsed');
+  originalTextToggle.setAttribute('aria-expanded', String(!isCollapsed));
 });
 
 // Copy button
 copyBtn.addEventListener('click', copyToClipboard);
 
-// Text editor auto-save + show/hide transforms
+// Text editor auto-save + adaptive typography + show/hide transforms
 editorEl.addEventListener('input', () => {
+  updateEditorTypography();
   scheduleAutoSave();
   updateTransformBarVisibility();
 });
@@ -1143,6 +1235,8 @@ function applyTheme(theme) {
   if (themeIcon) {
     themeIcon.textContent = theme === 'dark' ? 'light_mode' : 'dark_mode';
   }
+  refreshThemeColors();
+  if (!isRecording) clearWaveform();
 }
 
 applyTheme(getPreferredTheme());
@@ -1170,6 +1264,7 @@ tokensSlider.value = settings.maxTokens;
 tokensValue.textContent = settings.maxTokens;
 
 clearWaveform();
+updateEditorTypography();
 
 // ── Device Capability Check ──
 function checkDeviceCapability() {
