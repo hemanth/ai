@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Browser LLM leaderboard</title>
+  <meta name="description" content="Small language models ranked by quality and speed, measured in real browser tabs.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="canonical" href="https://h3manth.com/ai/browser-llm-leaderboard/">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <meta name="author" content="Hemanth HM">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://h3manth.com/ai/browser-llm-leaderboard/">
+  <meta property="og:title" content="Browser LLM leaderboard">
+  <meta property="og:description" content="Which small language models are worth downloading? Ranked by runs in real browser tabs.">
+  <meta property="og:image" content="https://h3manth.com/ai/browser-llm-leaderboard/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Browser LLM leaderboard. 15 small models, 40 questions, measured in real browser tabs.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:creator" content="@gnumanth">
+  <link rel="alternate" type="text/markdown" href="./index.md" title="This page as Markdown">
+  <link rel="describedby" type="text/plain" href="./llms.txt">
+  <link rel="api-catalog" type="application/linkset+json" href="./.well-known/api-catalog">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"Dataset","name":"Browser LLM leaderboard","description":"Quality and speed of small language models, measured in real browser tabs with WebLLM.","url":"https://h3manth.com/ai/browser-llm-leaderboard/","creator":{"@type":"Person","name":"Hemanth HM","url":"https://h3manth.com"},"isAccessibleForFree":true,"distribution":{"@type":"DataDownload","encodingFormat":"application/json","contentUrl":"https://h3manth.com/ai/browser-llm-leaderboard/api/results"}}
+  </script>
+  <link rel="stylesheet" href="./src/web/style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Browser LLM leaderboard</h1>
+      <div class="filters">
+        <label>Speed on <select id="device"></select></label>
+        <label>Download <select id="size">
+          <option value="Infinity">Any size</option>
+          <option value="300">Under 300 MB</option>
+          <option value="700">Under 700 MB</option>
+          <option value="1000">Under 1 GB</option>
+        </select></label>
+      </div>
+    </header>
+    <table>
+      <thead><tr id="head"></tr></thead>
+      <tbody id="body"></tbody>
+    </table>
+    <p id="notice" role="status"></p>
+    <footer>
+      <p>Quality is the share of 40 questions a model gets right. Speed is tokens per second. A rank needs runs from 3 browsers.</p>
+      <p><a href="https://h3manth.com/ai/browser-llm-fit/">Check what fits your device</a> · <a href="https://huggingface.co/datasets/gnumanth/browser-llm-models">More browser models</a></p>
+    </footer>
+  </main>
+  <noscript><a href="./index.md">See the table as text</a></noscript>
+  <script type="module" src="./src/web/main.js"></script>
+</body>
+</html>
